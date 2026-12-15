@@ -924,7 +924,7 @@ module PRTAllometricCarbonMod
                   sapw_c            = sapw_c + sapw_c_flux
                   store_c           = store_c + store_c_flux
                   struct_c          = struct_c + struct_c_flux
-                  repro_c           = repro_c  + repro_c_flux
+                  repro_c           = repro_c_flux
 
                   carbon_balance = carbon_balance -  &
                                    ( leaf_c_flux + fnrt_c_flux + sapw_c_flux + &
