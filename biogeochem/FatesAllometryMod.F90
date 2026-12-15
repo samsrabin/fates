@@ -2673,6 +2673,14 @@ contains
            call GetCrownReduction(crowndamage, crown_reduction)
            c_area = c_area/(1.0_r8 - crown_reduction)
         end if
+        ! A zero exponent makes crown area independent of dbh (as for a
+        ! fixed footprint), so no dbh can be recovered from it.  Return
+        ! the unset value so that callers fall back on another estimate,
+        ! e.g. fusion uses the number-weighted mean dbh.
+        if (abs(crown_area_to_dbh_exponent) < nearzero) then
+           dbh = fates_unset_r8
+           return
+        end if
         dbh = (c_area / spreadterm) ** (1./crown_area_to_dbh_exponent)
      endif
      
