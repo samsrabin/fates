@@ -2661,7 +2661,7 @@ contains
      spreadterm = spread * d2ca_max + (1._r8 - spread) * d2ca_min
      
      if ( .not. inverse) then
-        c_area = spreadterm * dbh
+        c_area = spreadterm * dbh ** crown_area_to_dbh_exponent
 
         if(crowndamage > 1) then
            call GetCrownReduction(crowndamage, crown_reduction)
