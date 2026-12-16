@@ -44,7 +44,7 @@ module test_MossPrtPhase3
   ! balance handed to phase 3. The label names the case in pFUnit's output.
   @testParameter
   type, extends(AbstractTestParameter) :: Phase3Case
-     character(len=32) :: label  ! case name, reported with each result
+     character(len=64) :: label  ! case name, reported with each result
      real(r8) :: dbh_start       ! dbh before the call [cm]
      real(r8) :: gain            ! carbon balance handed to phase 3 [kgC]
      real(r8) :: repro_start     ! reproductive carbon before the call [kgC]
@@ -56,7 +56,10 @@ module test_MossPrtPhase3
   ! parameter-file check below must share this module's setUp and its
   ! globals_initialized guard. So every test here is parameterized: the phase 3 test
   ! runs over phase3Cases, and the parameter-file check over fileSettingsCase, a list
-  ! of one case whose phase 3 values are unused.
+  ! of one case whose phase 3 values are unused. Once a module's test case is
+  ! parameterized, pFUnit 4.8 builds every @Test in it with a test parameter, and one
+  ! without testParameters= fails to compile (the generated makeCustomTest call lacks
+  ! its argument), so any test added here needs testParameters= too.
   @testCase(constructor=newTestMossPrtPhase3)
   type, extends(ParameterizedTestCase) :: TestMossPrtPhase3
      type(fates_cohort_type), pointer :: cohort => null() ! the moss cohort under test
