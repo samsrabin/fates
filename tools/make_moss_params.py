@@ -9,7 +9,7 @@
 #    indexing) but cannot grow dimensions.fates_litterclass 6 -> 8, nor
 #    create a parameter absent from the base file (fates_vascular).
 #
-#    This script uses only the stdlib json module plus FATES's own
+#    This script uses only the stdlib json and math modules plus FATES's own
 #    write_json helper -- no numpy, no batch_patch_params.py.
 #
 #    Two independent operations, selected by --mode:
@@ -68,6 +68,7 @@
 import argparse
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -137,6 +138,99 @@ GRASS_PFT_INDEX = 11  # 0-based index of arctic_c3_grass (FATES PFT 12)
 # huitang-earth remote), called "the NVP branch" throughout below.
 MOSS_PFT_NAME = "non_vascular_phototroph"
 
+# ----------------------------------------------------------------------
+# Inputs for moss's leaf-based allometry
+#
+# Under the allometry set below, a moss cohort's dbh is its mat height
+# in centimetres, its crown area is a fixed footprint at any dbh, and its
+# leaf carbon per plant is (mat height) x (footprint) x (live-mat carbon
+# density). The parameters that encode this are derived from the inputs
+# here, so changing an input cannot leave them inconsistent.
+# ----------------------------------------------------------------------
+
+# Ground area one moss plant covers [m2]: 50 cm2, a starting value to be
+# tuned. It is moss's crown area at every dbh and every site spread.
+MOSS_FOOTPRINT_M2 = 0.005
+
+# Carbon density of the live moss mat [kgC m-3]: the value of Druel et
+# al. (2017), Eq. 7, which relates moss height to its carbon per area.
+MOSS_MAT_C_DENSITY = 5.0
+
+# Background leaf longevity [days]. Druel et al. (2017) use a 470-day
+# critical leaf age, but in ORCHIDEE that is a parameter of a four-class
+# leaf-age law, not a longevity: the steady-state mean leaf residence it
+# gives under constant input, counting only the age-based loss, is about
+# 550 days at a long-term mean temperature of 20 degC. Used directly as a
+# FATES longevity, 470 days would lose leaf faster than ORCHIDEE does.
+MOSS_LEAF_LONGEVITY_DAYS = 550
+
+# Druel's leaf maintenance respiration at 0 degC [gC gC-1 d-1]: 0.0026,
+# the CM_ZERO_LEAF__14 value in the run.def of Druel et al. (2017)'s
+# simulations (their Table 2 gives 2.57e-3). Converted below into moss's
+# fates_maintresp_leaf_ryan1991_baserate.
+MOSS_FM_RESP_0C = 0.0026
+
+DAYS_PER_YEAR = 365.0
+SECONDS_PER_DAY = 86400.0
+
+# Constants for FATES's leaf maintenance-respiration temperature factor,
+# copied so the derived baserate follows FATES's own temperature response.
+# From the parameter block of LeafLayerMaintenanceRespiration_Ryan_1991
+# (biogeophys/LeafBiophysicsMod.F90):
+LMRHA = 46390.0  # lmrha: activation energy [J mol-1]
+LMRHD = 150650.0  # lmrhd: deactivation energy [J mol-1]
+LMRSE = 490.0  # lmrse: entropy term [J mol-1 K-1]
+LMRC = 1.15912391  # lmrc: high-temperature inhibition scaling (25 degC = 1)
+# From main/FatesConstantsMod.F90:
+RGAS_J_K_MOL = 8.3144598  # rgas_J_K_mol: universal gas constant [J K-1 mol-1]
+T_WATER_FREEZE_K_1ATM = 273.15  # t_water_freeze_k_1atm [K]
+
+
+def _ft1_f(tl, ha):
+    """Arrhenius temperature factor normalized to 25 degC; ft1_f in
+    biogeophys/LeafBiophysicsMod.F90."""
+    t25 = T_WATER_FREEZE_K_1ATM + 25.0
+    return math.exp(ha / (RGAS_J_K_MOL * t25) * (1.0 - t25 / tl))
+
+
+def _fth_f(tl, hd, se, scale_factor):
+    """High-temperature inhibition factor; fth_f in
+    biogeophys/LeafBiophysicsMod.F90."""
+    return scale_factor / (1.0 + math.exp((-hd + se * tl) / (RGAS_J_K_MOL * tl)))
+
+
+def lmr_temperature_factor_0c():
+    """FATES's C3 leaf maintenance-respiration temperature factor at 0 degC
+    under the ryan1991 model, as LeafLayerMaintenanceRespiration_Ryan_1991
+    applies it to the baserate: the Q10 term 1.5**((25 - 20)/10), which
+    moves the baserate's 20 degC reference to 25 degC, times the C3
+    branch's ft1_f(veg_tempk, lmrha) * fth_f(veg_tempk, lmrhd, lmrse, lmrc)
+    at veg_tempk = 0 degC."""
+    tl = T_WATER_FREEZE_K_1ATM
+    return (
+        1.5 ** ((25.0 - 20.0) / 10.0)
+        * _ft1_f(tl, LMRHA)
+        * _fth_f(tl, LMRHD, LMRSE, LMRC)
+    )
+
+
+def derived_d2bl1(c2b):
+    """fates_allom_d2bl1 for leaf allometry mode 2 with d2bl2 = 1, where
+    leaf carbon [kgC] = d2bl1 * dbh / c2b. Setting that equal to
+    (dbh / 100 m cm-1) * footprint * density makes leaf carbon the mat's
+    carbon at height dbh centimetres."""
+    return c2b * MOSS_FOOTPRINT_M2 * MOSS_MAT_C_DENSITY / 100.0
+
+
+def derived_lmr_baserate(leaf_nc):
+    """fates_maintresp_leaf_ryan1991_baserate [gC gN-1 s-1] at which FATES
+    leaf maintenance respiration per gram of leaf carbon at 0 degC, before
+    any wetness or low-storage reduction, equals Druel's fm_resp. FATES's
+    rate per gram of leaf carbon is baserate * leaf N:C * the temperature
+    factor, per second; leaf N:C is what scales nitrogen per leaf area to
+    carbon per leaf area, so SLA cancels."""
+    return MOSS_FM_RESP_0C / SECONDS_PER_DAY / leaf_nc / lmr_temperature_factor_0c()
+
 # Values applied to the moss (new, 15th) FATES PFT column after it is
 # seeded by copying the arctic_c3_grass column, harvested from the NVP
 # branch's moss column
@@ -177,40 +271,44 @@ MOSS_PFT_OVERRIDES = {
     # A typo here would pass just as silently. Harvested from the NVP
     # branch as-is.
     "fates_rad_leaf_clumping_index": 10.0,
-    # fates_leaf_slatop and fates_woody (below) are no-ops: the NVP
-    # branch's harvested moss value for each already equals the
-    # arctic_c3_grass value the moss column is seeded from. Listed
-    # anyway for completeness/parity with the NVP branch's column --
-    # not a moss-vs-grass difference. slatop has no moss-specific
-    # source: it is the grass value, and an earlier label attributing it
-    # to Porada et al. (2013) was unsupported.
+    # fates_woody (below) is a no-op: the NVP branch's harvested moss
+    # value already equals the arctic_c3_grass value the moss column is
+    # seeded from. Listed anyway for completeness/parity with the NVP
+    # branch's column -- not a moss-vs-grass difference.
     # fates_woody = 0 is also what routes moss through the non-woody
     # paths: live biomass to the live fuel pool, stem litter to leaf
     # fines, no treefall disturbance, dbh forced from leaf carbon.
-    "fates_leaf_slatop": 0.027,
     "fates_woody": 0,
     # Moss has no stomata; the moss CO2 path replaces the stomatal solve
     # with boundary-layer diffusion, so the two slopes really are unread
     # for moss. fates_leaf_stomatal_intercept is not: it is read on the
-    # moss path, as gs0 = max(gsmin0, stomatal_intercept(ft)*btran) at
-    # biogeophys/LeafBiophysicsMod.F90:2234 under the inherited
-    # fates_leaf_stomatal_btran_model = 1 (the other branch, line 2237,
-    # reads it without the btran factor). At zero it simply loses to the
-    # gsmin0 floor, and that floor is what keeps the host's rssun/rssha
-    # finite (LeafBiophysicsMod.F90:1183-1190). All three are zeroed so
-    # any stray use shows up as zero rather than as a plausible number.
+    # moss path, in LeafLayerBiophysicalRates
+    # (biogeophys/LeafBiophysicsMod.F90), as
+    # gs0 = max(gsmin0,lb_params%stomatal_intercept(ft)*btran) under the
+    # inherited fates_leaf_stomatal_btran_model = 1 (the else branch,
+    # gs0 = max(gsmin0,lb_params%stomatal_intercept(ft)), reads it
+    # without the btran factor). At zero it simply loses to the gsmin0
+    # floor, and that floor is what keeps the host's rssun/rssha finite:
+    # the if ( is_moss ) block in CiFunc sets gs = gs0. All three are
+    # zeroed so any stray use shows up as zero rather than as a
+    # plausible number.
     "fates_leaf_stomatal_intercept": 0.0,
     "fates_leaf_stomatal_slope_ballberry": 0.0,
     "fates_leaf_stomatal_slope_medlyn": 0.0,
-    # btran_on_ag_none (biogeophys/LeafBiophysicsMod.F90:176): do not
-    # apply btran to vcmax or jmax. Moss capacity is limited instead by
+    # btran_on_ag_none (the parameter of that name declared in
+    # biogeophys/LeafBiophysicsMod.F90): do not apply btran to vcmax or
+    # jmax. Moss capacity is limited instead by
     # the fwet proxy (vcmax * min(1, fwet/0.6)); applying btran on top
     # would double-count water limitation.
     "fates_leaf_agross_btran_model": 0,
-    # ievergreen (main/FatesConstantsMod.F90:75; grass is 2). Moss
-    # carries its thallus year-round, and evergreen also sidesteps the
-    # deciduous phenflush_fraction requirement enforced at
-    # main/EDPftvarcon.F90:1219.
+    # ievergreen (main/FatesConstantsMod.F90; grass is 2). Moss carries
+    # its thallus year-round, and evergreen also sidesteps the deciduous
+    # phenflush_fraction requirement enforced in FatesCheckParams
+    # (main/EDPftvarcon.F90). Moss's leaf-based allometry also needs it:
+    # the leaf target is multiplied by elongf_leaf, which is 1 only for
+    # an evergreen PFT, so any other habit would break the link between
+    # leaf carbon and mat height. FatesCheckParams rejects a non-vascular
+    # PFT that is not evergreen.
     "fates_phen_leaf_habit": 1,
     # 0.01 is near-opaque; harvested from the NVP branch.
     "fates_rad_leaf_taunir": 0.01,
@@ -229,44 +327,36 @@ MOSS_PFT_OVERRIDES = {
     #     a value we do not want for these five -- the grass value it was
     #     seeded from, except for fates_allom_fnrt_prof_mode, where the
     #     NVP branch's own value is the mode-4 no-roots profile ---
-    # Reproductive allocation is two branches
-    # (parteh/PRTAllometricCarbonMod.F90:1074-1078): below
-    # dbh_repro_threshold, repro_fraction = seed_alloc; above it,
-    # repro_fraction = seed_alloc + seed_alloc_mature. Grass survives
-    # seed_alloc = 0.0 because it clears its 3.0 cm threshold and then
-    # collects seed_alloc_mature = 0.25. Moss (~0.03 cm dbh) would
-    # never clear a 3.0 cm threshold, so it would sit on the immature
-    # branch at 0.0 forever: permanent zero reproductive allocation.
-    # Dropping the threshold to 0.001 is therefore the whole fix -- it
-    # puts moss on the mature branch, where the inherited 0.25
-    # applies. Both seed_alloc (0.0) and seed_alloc_mature (0.25) are
-    # inherited from the grass copy and deliberately NOT overridden --
-    # removing seed_alloc_mature later would silently sterilize moss.
+    # Reproductive allocation is two branches (in
+    # DailyPRTAllometricCarbon's repro_fraction calculation,
+    # parteh/PRTAllometricCarbonMod.F90): below dbh_repro_threshold,
+    # repro_fraction = seed_alloc; above it, repro_fraction = seed_alloc
+    # + seed_alloc_mature. Moss's dbh is its mat height in centimetres,
+    # so a 0.001 cm threshold sits far below any recruit (2 cm) and
+    # every moss cohort is mature: its reproductive fraction is
+    # seed_alloc (0.0, inherited from grass) + seed_alloc_mature (set
+    # below). The threshold must stay below the recruit's dbh, or new
+    # recruits would allocate nothing to reproduction.
     "fates_recruit_seed_dbh_repro_threshold": 0.001,
     # fates_allom_dbh_maxheight is inherited from grass (20.0),
-    # deliberately NOT overridden: the TRS tree test
-    # (allom_dbh_maxheight > min_max_dbh_for_trees, 15 cm;
-    # main/FatesConstantsMod.F90:134) is irrelevant here because every
-    # TRS gate is conjoined with an hlm_regeneration_model test
-    # (parteh/PRTAllometricCarbonMod.F90:1069-1070,1083-1084), and
-    # fates_regeneration_model defaults to default -- this project does
-    # not run the experimental TRS. (If TRS were ever switched on,
-    # moss would be classified a tree.) The trade-off: this parameter
-    # is also the diameter at which height and max leaf biomass
-    # saturate (d2h_2pwr's h = p1*min(d,dbh_maxh)**p2 and
-    # dh2blmax_3pwr_grass's duse = min(d,dbh_maxh);
-    # biogeochem/FatesAllometryMod.F90), so inheriting 20.0 leaves moss
-    # height effectively unbounded under grass's power-law allometry --
-    # it saturates only around 1.23 m, where a moss-specific 0.1 cm
-    # would have capped it near 4.2 cm (moss recruits at 2 cm height,
-    # about 0.032 cm dbh). A moss-specific height cap is the principled
-    # fix; this is an accepted limitation recorded in the design spec.
-    # A realistic 2 cm moss recruit -- bounds only the recruit's
-    # initial size, not the (now grass-inherited, unbounded) maximum
-    # size set by fates_allom_dbh_maxheight above. Grass's 0.11 m would
-    # inflate the allometric per-plant target biomass. Raise it only if
-    # cohort termination floors actually cull moss in testing (watch
-    # the FATES_MORTALITY_TERMINATION_* history variables).
+    # deliberately NOT overridden. Under moss's allometry it is the mat
+    # height, 20 cm, at which height stops growing with dbh, while the
+    # leaf allometry (mode 2) has no cap: above it leaf would keep
+    # growing at fixed height and leaf carbon would no longer be the
+    # mat's carbon at its height. It must therefore stay above any mat
+    # height moss's self-shading loss allows, which 20 cm does
+    # comfortably at the live-mat carbon density above; revisit it if
+    # that density is lowered. The TRS tree test (allom_dbh_maxheight >
+    # min_max_dbh_for_trees, 15 cm, main/FatesConstantsMod.F90) is
+    # irrelevant here because every TRS gate is conjoined with an
+    # hlm_regeneration_model test (parteh/PRTAllometricCarbonMod.F90),
+    # and fates_regeneration_model defaults to default -- this project
+    # does not run the experimental TRS. (If TRS were ever switched on,
+    # moss would be classified a tree.)
+    # A 2 cm moss recruit: under moss's allometry that is a dbh of 2,
+    # and the recruit's carbon is all leaf, height x footprint x
+    # live-mat carbon density (0.5 gC at the inputs above). Recruit size
+    # sets how fast moss cover can grow through recruitment.
     "fates_recruit_height_min": 0.02,
     # Puts the whole rooting profile in soil layer 1, and exactly nothing
     # below it, so moss water status tracks surface moisture (see the
@@ -313,6 +403,79 @@ MOSS_PFT_OVERRIDES = {
     # zero btran still satisfies at a zero threshold, and the magnitude
     # (threshold - btran)/threshold would then evaluate 0/0.
     "fates_mort_scalar_hydrfailure": 0.0,
+    # --- moss's leaf-based allometry: dbh is mat height in centimetres,
+    #     crown area is the footprint, and leaf is the mat's carbon. The
+    #     moss code (dbh_from_bleaf, the moss deficit draw, and the moss
+    #     recruit trim) relies on the leaf mode, d2bl2, store priority,
+    #     trim limit, and leaf habit set here, and FatesCheckParams
+    #     rejects a non-vascular PFT that does not have them.
+    #     fates_allom_d2bl1 and fates_maintresp_leaf_ryan1991_baserate
+    #     depend on the moss column's own fates_c2b and leaf N:C and are
+    #     derived in do_make_moss, after these are applied. ---
+    # Height mode 3 (inherited) is h = d2h1 * min(dbh, dbh_maxheight)**d2h2
+    # [m], so these make height = dbh / 100: dbh is height in cm.
+    "fates_allom_d2h1": 0.01,
+    "fates_allom_d2h2": 1.0,
+    # Leaf mode 2 is leaf = d2bl1 * dbh**d2bl2 / c2b with no cap: linear
+    # in dbh at d2bl2 = 1, so leaf is proportional to mat height.
+    "fates_allom_lmode": 2,
+    "fates_allom_d2bl2": 1.0,
+    # Crown area is spreadterm * dbh**(d2bl2 + blca_expnt_diff), with
+    # spreadterm between the two coefficients by site spread. An exponent
+    # of 0 and both coefficients equal to the footprint make crown area
+    # the footprint at any dbh and any spread, so moss cover changes only
+    # through plant number.
+    "fates_allom_blca_expnt_diff": -1.0,
+    "fates_allom_d2ca_coefficient_min": MOSS_FOOTPRINT_M2,
+    "fates_allom_d2ca_coefficient_max": MOSS_FOOTPRINT_M2,
+    # Every pool but leaf and reproduction is zero. agb1 = 0 zeroes
+    # above-ground woody mass, and with it the non-woody sapwood
+    # (pseudo-stem), which scales with agb1; fine roots are already zero
+    # through fates_allom_l2fr above; sai_scaler = 0 zeroes stem area;
+    # and a storage cushion of 0 zeroes the storage target, which is
+    # leaf target x cushion.
+    "fates_allom_agb1": 0.0,
+    "fates_allom_sai_scaler": 0.0,
+    "fates_alloc_storage_cushion": 0.0,
+    # No share of the day's carbon is set aside to replace leaf turnover
+    # before growth, so the whole day's NPP goes to growth and is split
+    # by the reproductive fraction (below), as Druel et al. (2017) do. A
+    # value above 0 would not emulate a share for replacing losses: with
+    # moss's dbh (and so its leaf target) following its leaf, the leaf
+    # put back could sit above target, so growth would skip leaf and send
+    # everything else to reproduction.
+    "fates_alloc_store_priority_frac": 0.0,
+    # Specific leaf area [m2 gC-1]: 0.01, the value in the run.def of
+    # Druel et al. (2017)'s simulations (their Table 2 gives 0.0084).
+    # slatop = slamax switches off FATES's within-canopy SLA profile, a
+    # shade-acclimation model for vascular canopies, so one LAI per crown
+    # area, mat height x density x SLA, holds in every leaf layer.
+    "fates_leaf_slatop": 0.01,
+    "fates_leaf_slamax": 0.01,
+    # Reproduction takes 5% of growth carbon, as in Druel et al. (2017).
+    # Every moss cohort is mature (see the repro threshold above), so this
+    # is the whole reproductive fraction; seed_alloc stays at the grass
+    # value of 0.
+    "fates_recruit_seed_alloc_mature": 0.05,
+    # Background leaf longevity [yr], in both canopy positions.
+    "fates_turnover_leaf_canopy": MOSS_LEAF_LONGEVITY_DAYS / DAYS_PER_YEAR,
+    "fates_turnover_leaf_ustory": MOSS_LEAF_LONGEVITY_DAYS / DAYS_PER_YEAR,
+    # Carbon-starvation mortality and the low-storage respiration throttle
+    # both compare storage with the leaf target, and moss has no storage,
+    # so the ratio is always 0. A cstarvation scalar of 0 keeps that from
+    # killing moss; a reduction intercept of 0 keeps the throttle factor,
+    # 1 - intercept at a ratio of 0, at 1 instead of 0, which would
+    # otherwise switch moss leaf respiration off entirely.
+    "fates_mort_scalar_cstarvation": 0.0,
+    "fates_maintresp_reduction_intercept": 0.0,
+    # Trim scales the leaf target and would make leaf disagree with mat
+    # height by the trim factor. A limit of 1 keeps annual trimming from
+    # lowering trim below 1; moss recruits start at trim 1.
+    "fates_trim_limit": 1.0,
+    # No background mortality, as in Druel et al. (2017)'s code; moss
+    # plants are removed by fire, by exhausting their leaf, or by
+    # demotion out of the bottom canopy layer.
+    "fates_mort_bmort": 0.0,
 }
 
 DEAD_LEAVES_INDEX = 4  # 0-based index of "dead leaves" in fates_litterclass
@@ -531,6 +694,32 @@ def do_make_moss(args):
         for key in sorted(DEFERRED_PFT_OVERRIDES):
             print(f"    {key} -- would have been {MOSS_PFT_OVERRIDES[key]!r}")
 
+    # --- 2b. Derive the moss values that depend on the moss column's own
+    #         parameters, now that the overrides above have been applied --
+    moss_c2b = params["fates_c2b"]["data"][-1]
+    d2bl1 = derived_d2bl1(moss_c2b)
+    _set_last_element(params["fates_allom_d2bl1"]["data"], d2bl1)
+
+    # The temperature factor is the C3 branch's, so moss must be C3
+    if params["fates_leaf_c3psn"]["data"][-1] != 1:
+        raise SystemExit(
+            "The moss column is not C3 (fates_leaf_c3psn != 1), but the "
+            "derived leaf respiration baserate uses the C3 temperature factor."
+        )
+    organ_names = params["fates_alloc_organ_name"]["data"]
+    if organ_names.count("leaf") != 1:
+        raise SystemExit(f"Expected exactly one 'leaf' organ, found {organ_names}")
+    moss_leaf_nc = params["fates_stoich_nitr"]["data"][organ_names.index("leaf")][-1]
+    lmr_baserate = derived_lmr_baserate(moss_leaf_nc)
+    _set_last_element(params["fates_maintresp_leaf_ryan1991_baserate"]["data"], lmr_baserate)
+    if not args.silent:
+        print(
+            f"Derived for moss: fates_allom_d2bl1 = {d2bl1!r} (c2b {moss_c2b!r}); "
+            f"fates_maintresp_leaf_ryan1991_baserate = {lmr_baserate!r} "
+            f"(leaf N:C {moss_leaf_nc!r}, temperature factor at 0 degC "
+            f"{lmr_temperature_factor_0c()!r})"
+        )
+
     # --- 3. fates_hlm_pft_map: the new column starts at 0 for every row,
     #        then HLM PFT 4 (row index 3) is fully remapped to moss.
     #        Row 4 is rebuilt unconditionally, not patched: HLM PFT 4 is
@@ -603,6 +792,23 @@ def do_make_moss(args):
         fout.write(text)
     if not args.silent:
         print(f"Wrote {args.outputfname}")
+
+    _check_leaf_identity(args.outputfname)
+
+
+def _check_leaf_identity(fname):
+    """Check, in the file as written, that moss leaf carbon is the mat's
+    carbon at its height: d2bl1 / c2b = footprint x density / 100."""
+    with open(fname, "r") as fin:
+        written = json.load(fin)["parameters"]
+    d2bl1 = written["fates_allom_d2bl1"]["data"][-1]
+    c2b = written["fates_c2b"]["data"][-1]
+    expected = MOSS_FOOTPRINT_M2 * MOSS_MAT_C_DENSITY / 100.0
+    if not math.isclose(d2bl1 / c2b, expected, rel_tol=1e-12, abs_tol=0.0):
+        raise SystemExit(
+            f"{fname}: moss fates_allom_d2bl1 / fates_c2b = {d2bl1 / c2b!r}, "
+            f"not footprint x density / 100 = {expected!r}"
+        )
 
 
 # ----------------------------------------------------------------------
