@@ -35,14 +35,33 @@ module test_MossPrtPhase3
   use PRTGenericMod,               only : store_organ
   use PRTGenericMod,               only : struct_organ
   use PRTGenericMod,               only : repro_organ
+  use shr_infnan_mod,              only : nan => shr_infnan_nan, assignment(=)
   use funit
 
   implicit none
 
-  @TestCase
-  type, extends(TestCase) :: TestMossPrtPhase3
+  ! One phase 3 case: the cohort's starting size and reproductive carbon, and the carbon
+  ! balance handed to phase 3. The label names the case in pFUnit's output.
+  @testParameter
+  type, extends(AbstractTestParameter) :: Phase3Case
+     character(len=32) :: label  ! case name, reported with each result
+     real(r8) :: dbh_start       ! dbh before the call [cm]
+     real(r8) :: gain            ! carbon balance handed to phase 3 [kgC]
+     real(r8) :: repro_start     ! reproductive carbon before the call [kgC]
+   contains
+     procedure :: toString
+  end type Phase3Case
+
+  ! A parameterized test case cannot share a module with a plain TestCase, and the
+  ! parameter-file check below must share this module's setUp and its
+  ! globals_initialized guard. So every test here is parameterized: the phase 3 test
+  ! runs over phase3Cases, and the parameter-file check over fileSettingsCase, a list
+  ! of one case whose phase 3 values are unused.
+  @testCase(constructor=newTestMossPrtPhase3)
+  type, extends(ParameterizedTestCase) :: TestMossPrtPhase3
      type(fates_cohort_type), pointer :: cohort => null() ! the moss cohort under test
      integer :: moss_pft                                  ! index of the moss column
+     type(Phase3Case) :: phase3_case                      ! the case this instance runs
    contains
      procedure :: setUp
      procedure :: tearDown
@@ -119,6 +138,91 @@ module test_MossPrtPhase3
 
 contains
 
+  function newTestMossPrtPhase3(testParameter) result(test)
+    type(Phase3Case), intent(in) :: testParameter
+    type(TestMossPrtPhase3)      :: test
+
+    test%phase3_case = testParameter
+  end function newTestMossPrtPhase3
+
+  ! ------------------------------------------------------------------------------------
+
+  function phase3Cases() result(params)
+    !
+    ! The phase 3 cases. The four dbh_typical cases (dbh 2 cm, leaf 5e-4 kgC) differ only
+    ! in the gain, spanning three orders of magnitude relative to the leaf pool. In all
+    ! four every pool but leaf starts at zero, so the "no other pool moves" assertions
+    ! cannot see a pool being zeroed; the small-dbh case covers that for reproduction
+    ! only.
+    !
+    type(Phase3Case), allocatable :: params(:) ! [1:5]
+
+    allocate(params(5))
+
+    ! Gain 1e-6 kgC, 0.2% of the leaf pool: tiny beside it
+    params(1)%label = 'gainTinyVsLeaf'
+    params(1)%dbh_start = dbh_typical
+    params(1)%gain = gain_tiny
+    params(1)%repro_start = 0.0_r8
+
+    ! Gain 1e-5 kgC, 2% of the leaf pool: small beside it
+    params(2)%label = 'gainSmallVsLeaf'
+    params(2)%dbh_start = dbh_typical
+    params(2)%gain = gain_small
+    params(2)%repro_start = 0.0_r8
+
+    ! Gain 1e-4 kgC, 20% of the leaf pool: a sizeable fraction of it
+    params(3)%label = 'gainModerateVsLeaf'
+    params(3)%dbh_start = dbh_typical
+    params(3)%gain = gain_moderate
+    params(3)%repro_start = 0.0_r8
+
+    ! Gain 1e-3 kgC, 200% of the leaf pool: larger than all of it, growing dbh from 2 to
+    ! 5.8 cm in one call
+    params(4)%label = 'gainExceedsLeaf'
+    params(4)%dbh_start = dbh_typical
+    params(4)%gain = gain_exceeds_leaf
+    params(4)%repro_start = 0.0_r8
+
+    ! dbh 0.4 cm, leaf 1e-4 kgC, gain 1e-5 kgC (10% of leaf). Reproduction starts at
+    ! repro_start_marker rather than zero, so phase 3 must add the reproductive share to
+    ! what is already there; see repro_start_marker.
+    params(5)%label = 'smallDbhReproStartsNonzero'
+    params(5)%dbh_start = dbh_small
+    params(5)%gain = gain_small
+    params(5)%repro_start = repro_start_marker
+
+  end function phase3Cases
+
+  ! ------------------------------------------------------------------------------------
+
+  function fileSettingsCase() result(params)
+    !
+    ! The single case the parameter-file check runs under. It runs no phase 3 step, so
+    ! the phase 3 values are a signalling NaN: anything that computed with them would
+    ! abort.
+    !
+    type(Phase3Case), allocatable :: params(:) ! [1:1]
+
+    allocate(params(1))
+    params(1)%label = 'fileSettings'
+    params(1)%dbh_start = nan
+    params(1)%gain = nan
+    params(1)%repro_start = nan
+
+  end function fileSettingsCase
+
+  ! ------------------------------------------------------------------------------------
+
+  function toString(this) result(string)
+    class(Phase3Case), intent(in) :: this
+    character(:), allocatable :: string
+
+    string = trim(this%label)
+  end function toString
+
+  ! ------------------------------------------------------------------------------------
+
   subroutine setUp(this)
     class(TestMossPrtPhase3), intent(inout) :: this
 
@@ -167,17 +271,21 @@ contains
 
   ! ------------------------------------------------------------------------------------
 
-  subroutine RunPhase3AndCheck(this, dbh_start, gain, repro_start)
+  @Test(testParameters={phase3Cases()})
+  subroutine test_phase3_mossCohort_splitsAndStaysOnIdentity(this)
+    ! Phase 3 must split a moss cohort's carbon gain between leaf and reproduction, add
+    ! the reproductive share to what is already there, and leave dbh on the leaf-dbh
+    ! identity, across gains from tiny to larger than the leaf pool and at a small dbh.
     !
-    ! Builds a moss cohort exactly on the leaf-dbh identity at dbh_start, with every pool
-    ! other than leaf and reproduction zero, gives it a carbon balance of gain, calls
-    ! phase 3 alone, and asserts the outcome.
-    !
+    ! Builds a moss cohort exactly on the leaf-dbh identity at the case's dbh_start, with
+    ! every pool other than leaf and reproduction zero, gives it a carbon balance of the
+    ! case's gain, calls phase 3 alone, and asserts the outcome. The cases and why each
+    ! is there are in phase3Cases.
     class(TestMossPrtPhase3), intent(inout) :: this
-    real(r8), intent(in) :: dbh_start   ! dbh before the call [cm]
-    real(r8), intent(in) :: gain        ! carbon balance handed to phase 3 [kgC]
-    real(r8), intent(in) :: repro_start ! reproductive carbon before the call [kgC]
 
+    real(r8) :: dbh_start        ! dbh before the call [cm]
+    real(r8) :: gain             ! carbon balance handed to phase 3 [kgC]
+    real(r8) :: repro_start      ! reproductive carbon before the call [kgC]
     real(r8) :: can_lai(nclmax)  ! canopy-layer LAI the factory needs [m2/m2]
     real(r8) :: leaf_start       ! leaf carbon before the call [kgC]
     real(r8) :: leaf_end         ! leaf carbon after the call [kgC]
@@ -185,6 +293,10 @@ contains
     real(r8) :: expected         ! expected value of the quantity asserted next
     real(r8) :: actual           ! actual value of the quantity asserted next
     integer  :: iage             ! leaf age class
+
+    dbh_start = this%phase3_case%dbh_start
+    gain = this%phase3_case%gain
+    repro_start = this%phase3_case%repro_start
 
     can_lai(:) = 0.0_r8
     allocate(this%cohort)
@@ -240,11 +352,11 @@ contains
     ! ode_opt_step and nothing restores it, so equality with the gain means one step.
     @assertEqual(gain, this%cohort%prt%ode_opt_step, message="Euler step width (full gain means one accepted step)")
 
-  end subroutine RunPhase3AndCheck
+  end subroutine test_phase3_mossCohort_splitsAndStaysOnIdentity
 
   ! ------------------------------------------------------------------------------------
 
-  @Test
+  @Test(testParameters={fileSettingsCase()})
   subroutine test_mossColumn_fileSettings_matchPhase3Assumptions(this)
     ! The moss column of the parameter file must hold the settings the phase 3 tests here
     ! rely on but do not override.
@@ -268,83 +380,5 @@ contains
     @assertGreaterThan(dbh_small, prt_params%dbh_repro_threshold(this%moss_pft), message="dbh_repro_threshold below smallest dbh tested")
 
   end subroutine test_mossColumn_fileSettings_matchPhase3Assumptions
-
-  ! ------------------------------------------------------------------------------------
-
-  @Test
-  subroutine test_phase3_mossGainTinyVsLeaf_splitsAndStaysOnIdentity(this)
-    ! Phase 3 must split a moss cohort's carbon gain between leaf and reproduction and
-    ! leave dbh on the leaf-dbh identity when the gain is tiny beside the leaf pool.
-    !
-    ! dbh 2 cm, leaf 5e-4 kgC, gain 1e-6 kgC (0.2% of leaf). Every pool but leaf starts at
-    ! zero, so the "no other pool moves" assertions cannot see a pool being zeroed; the
-    ! small-dbh case covers that for reproduction only. Siblings differ only in the gain.
-    class(TestMossPrtPhase3), intent(inout) :: this
-
-    call RunPhase3AndCheck(this, dbh_typical, gain_tiny, 0.0_r8)
-
-  end subroutine test_phase3_mossGainTinyVsLeaf_splitsAndStaysOnIdentity
-
-  ! ------------------------------------------------------------------------------------
-
-  @Test
-  subroutine test_phase3_mossGainSmallVsLeaf_splitsAndStaysOnIdentity(this)
-    ! Phase 3 must split a moss cohort's carbon gain between leaf and reproduction and
-    ! leave dbh on the leaf-dbh identity when the gain is small beside the leaf pool.
-    !
-    ! dbh 2 cm, leaf 5e-4 kgC, gain 1e-5 kgC (2% of leaf). Otherwise identical to the
-    ! tiny-gain case.
-    class(TestMossPrtPhase3), intent(inout) :: this
-
-    call RunPhase3AndCheck(this, dbh_typical, gain_small, 0.0_r8)
-
-  end subroutine test_phase3_mossGainSmallVsLeaf_splitsAndStaysOnIdentity
-
-  ! ------------------------------------------------------------------------------------
-
-  @Test
-  subroutine test_phase3_mossGainModerateVsLeaf_splitsAndStaysOnIdentity(this)
-    ! Phase 3 must split a moss cohort's carbon gain between leaf and reproduction and
-    ! leave dbh on the leaf-dbh identity when the gain is a sizeable fraction of the leaf
-    ! pool.
-    !
-    ! dbh 2 cm, leaf 5e-4 kgC, gain 1e-4 kgC (20% of leaf). Otherwise identical to the
-    ! tiny-gain case.
-    class(TestMossPrtPhase3), intent(inout) :: this
-
-    call RunPhase3AndCheck(this, dbh_typical, gain_moderate, 0.0_r8)
-
-  end subroutine test_phase3_mossGainModerateVsLeaf_splitsAndStaysOnIdentity
-
-  ! ------------------------------------------------------------------------------------
-
-  @Test
-  subroutine test_phase3_mossGainExceedsLeaf_splitsAndStaysOnIdentity(this)
-    ! Phase 3 must split a moss cohort's carbon gain between leaf and reproduction and
-    ! leave dbh on the leaf-dbh identity when the gain is larger than the whole leaf pool.
-    !
-    ! dbh 2 cm, leaf 5e-4 kgC, gain 1e-3 kgC (200% of leaf), which grows dbh from 2 to
-    ! 5.8 cm in one call. Otherwise identical to the tiny-gain case.
-    class(TestMossPrtPhase3), intent(inout) :: this
-
-    call RunPhase3AndCheck(this, dbh_typical, gain_exceeds_leaf, 0.0_r8)
-
-  end subroutine test_phase3_mossGainExceedsLeaf_splitsAndStaysOnIdentity
-
-  ! ------------------------------------------------------------------------------------
-
-  @Test
-  subroutine test_phase3_mossSmallDbh_splitsAndStaysOnIdentity(this)
-    ! Phase 3 must split a small moss cohort's carbon gain between leaf and reproduction,
-    ! add the reproductive share to what is already there, and leave dbh on the leaf-dbh
-    ! identity.
-    !
-    ! dbh 0.4 cm, leaf 1e-4 kgC, gain 1e-5 kgC (10% of leaf), and reproduction starting at
-    ! repro_start_marker rather than zero, unlike the dbh 2 cm cases.
-    class(TestMossPrtPhase3), intent(inout) :: this
-
-    call RunPhase3AndCheck(this, dbh_small, gain_small, repro_start_marker)
-
-  end subroutine test_phase3_mossSmallDbh_splitsAndStaysOnIdentity
 
 end module test_MossPrtPhase3
