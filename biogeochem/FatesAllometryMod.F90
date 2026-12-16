@@ -690,7 +690,7 @@ contains
       ! factor.
       if ( crowndamage > 1 ) then
          call GetCrownReduction(crowndamage, crown_reduction)
-         blmax = bl / (elongf_leaf * crown_reduction * (1.0_r8 - canopy_trim))
+         blmax = bl / (elongf_leaf * canopy_trim * (1.0_r8 - crown_reduction))
       else
          blmax = bl / (elongf_leaf * canopy_trim)
       end if
