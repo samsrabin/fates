@@ -6,11 +6,14 @@ module test_MossStorageExemption
   !   empty or its storage is. A non-vascular PFT whose storage cushion is zero has no
   !   storage target and keeps no storage, so a moss cohort with leaves and a zero
   !   cushion must not be terminated for empty storage. A moss cohort whose cushion
-  !   gives it a storage target, and a grass cohort, still must; and a moss cohort whose
-  !   leaf, sapwood and fine root are exhausted is culled whatever its storage.
+  !   gives it a storage target still must, and so must a grass cohort even with no
+  !   storage target, since the exemption is for non-vascular PFTs only; and a moss
+  !   cohort whose leaf, sapwood and fine root are exhausted is culled whatever its
+  !   storage.
   !
-  !   setUp gives the moss column a zero cushion; the one test that needs a storage
-  !   target sets a positive cushion itself.
+  !   setUp gives the moss and grass columns a zero cushion, so neither has a storage
+  !   target; the one test that needs a storage target sets a positive moss cushion
+  !   itself.
   !
   !   Each test builds one patch holding one cohort, on a site allocated and zeroed by
   !   EDInitMod's init_site_vars and zero_site, so that a terminated cohort can be sent
@@ -115,6 +118,7 @@ contains
     this%grass_pft = findloc(prt_params%vascular(:) == itrue .and. prt_params%woody(:) == ifalse, .true., dim=1)
 
     prt_params%cushion(this%moss_pft) = cushion_no_storage_target
+    prt_params%cushion(this%grass_pft) = cushion_no_storage_target
 
     this%bc_in%nlevsoil = n_soil
     allocate(this%bc_in%zi_sisl(0:n_soil))
@@ -189,7 +193,8 @@ contains
     ! One moss cohort of 50 plants on 100 m2, leaf 1e-3 kgC per plant, storage zero,
     ! cushion zero. Nothing is recorded as terminated, and the cohort is still the
     ! patch's only one. The grass counterpart,
-    ! terminateCohorts_grassZeroStorage_terminatedAsCStarved, differs only in the PFT;
+    ! terminateCohorts_grassZeroStorage_terminatedAsCStarved, differs only in the PFT
+    ! (both have a zero cushion);
     ! terminateCohorts_mossCushionZeroStorage_terminatedAsCStarved differs only in the
     ! cushion.
     class(TestMossStorageExemption), intent(inout) :: this
@@ -210,10 +215,14 @@ contains
 
   @Test
   subroutine terminateCohorts_grassZeroStorage_terminatedAsCStarved(this)
-    ! terminate_cohorts must terminate a grass cohort with no storage as carbon-starved.
+    ! terminate_cohorts must terminate a grass cohort with no storage as carbon-starved,
+    ! even when it has no storage target.
     !
-    ! One grass cohort of 50 plants on 100 m2, leaf 1e-3 kgC per plant, storage zero.
-    ! The cohort leaves the patch, and its 50 plants are recorded in the site's
+    ! One grass cohort of 50 plants on 100 m2, leaf 1e-3 kgC per plant, storage zero,
+    ! cushion zero. The zero cushion is what makes this a test of the exemption's
+    ! restriction to non-vascular PFTs: with a positive cushion the cohort would be
+    ! culled for having a storage target, vascular or not. The cohort leaves the patch,
+    ! and its 50 plants are recorded in the site's
     ! canopy termination count under carbon starvation, in its size class and PFT. The
     ! moss counterpart, terminateCohorts_mossZeroStorage_survives, differs only in the
     ! PFT.
