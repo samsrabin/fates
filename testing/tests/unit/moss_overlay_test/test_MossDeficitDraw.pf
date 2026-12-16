@@ -92,8 +92,11 @@ module test_MossDeficitDraw
   ! this pair moves both away from it, to different values, so that the dbh reset has to
   ! pass the cohort's own damage class and trim to be on that cohort's identity. Class
   ! 2's crown reduction comes from the parameter file's fates_history_damage_bin_edges.
+  ! The trim must also differ from that reduction (0.8 in the file): bleaf scales leaf
+  ! by trim*(1 - reduction), and if the two were equal a reset that used each where the
+  ! other belongs would land on the same dbh.
   integer,  parameter :: crowndamage_damaged = 2
-  real(r8), parameter :: trim_partial = 0.8_r8
+  real(r8), parameter :: trim_partial = 0.75_r8
 
   ! Grass cohort dbh [cm], below the grass column's dbh at maximum height
   real(r8), parameter :: dbh_grass = 3.0_r8
@@ -263,7 +266,7 @@ contains
     ! Phase 1 must pay a damaged, trimmed moss cohort's carbon deficit from leaf and
     ! move dbh down along that cohort's own damaged, trimmed leaf-dbh identity.
     !
-    ! Moss at dbh 2 cm, crown damage class 2 and canopy trim 0.8, with leaf on that
+    ! Moss at dbh 2 cm, crown damage class 2 and canopy trim 0.75, with leaf on that
     ! cohort's identity (bleaf at its damage class and trim, elongation 1 as for an
     ! evergreen), storage zero, carbon balance minus a quarter of the leaf. The
     ! assertions are those of phase1_mossDeficit_drawsFromLeaf, which holds damage and
@@ -283,6 +286,7 @@ contains
     call GetCrownReduction(crowndamage_damaged, crown_reduction)
     @assertGreaterThan(crown_reduction, 0.0_r8, message="precondition: crown damage class 2 reduces the crown")
     @assertLessThan(crown_reduction, 1.0_r8, message="precondition: crown damage class 2 leaves some crown")
+    @assertTrue(crown_reduction /= trim_partial, message="precondition: crown reduction differs from the trim")
 
     call MakeCohort(this, this%moss_pft, dbh_moss)
     this%cohort%crowndamage = crowndamage_damaged

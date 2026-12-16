@@ -9,7 +9,7 @@ module test_MossDbhFromLeaf
   !   recruit to a tall mat.
   !
   !   Each scale factor bleaf applies is set away from one in at least one test, since at
-  !   one an inverse that ignored it would still round-trip. Trim is 0.8 in three tests,
+  !   one an inverse that ignored it would still round-trip. Trim is below one in three tests,
   !   elongation 0.5 in three, the exponent other than 1 in one, and the crown damaged in
   !   one.
   !
@@ -63,6 +63,12 @@ module test_MossDbhFromLeaf
   ! a new vascular recruit starts at, and makes the inverse have to divide trim out.
   real(r8), parameter :: trim_full = 1.0_r8
   real(r8), parameter :: trim_partial = 0.8_r8
+
+  ! Canopy trim for the damaged-crown test. Below one, like trim_partial, but its own
+  ! value: it must differ from class 2's crown reduction (0.8 in the file), because bleaf
+  ! scales leaf by trim*(1 - reduction), and if the two were equal an inverse that used
+  ! each where the other belongs would divide out the same product and still pass.
+  real(r8), parameter :: trim_damaged = 0.75_r8
 
   ! Leaf elongation factors. elongf_half is exact in binary, so it adds no rounding of
   ! its own.
@@ -200,13 +206,14 @@ contains
     ! dbh_from_bleaf must divide out the crown reduction of a damaged crown exactly as
     ! bleaf applies it, together with trim and elongation.
     !
-    ! Crown damage class 2, trim 0.8, elongation 0.5, d2bl2 1, at each dbh in
+    ! Crown damage class 2, trim 0.75, elongation 0.5, d2bl2 1, at each dbh in
     ! dbh_values. bleaf has a separate branch for a damaged crown, with its own
     ! expression applying elongation, so elongation is away from one here too. The crown reduction for
     ! class 2 comes from fates_history_damage_bin_edges in the parameter file, read by
     ! the fixture (EDParamsMod declares the array protected, so the test cannot set it);
     ! the precondition checks it is positive, since at zero the damaged branch would
-    ! scale by one and this test would pin nothing the others do not.
+    ! scale by one and this test would pin nothing the others do not. A further
+    ! precondition checks it differs from the trim; see trim_damaged.
     class(TestMossDbhFromLeaf), intent(inout) :: this
 
     real(r8) :: crown_reduction ! fraction of crown lost in class damaged [0-1]
@@ -215,8 +222,9 @@ contains
     call GetCrownReduction(damaged, crown_reduction)
     @assertGreaterThan(crown_reduction, 0.0_r8, message="precondition: crown damage class 2 reduces the crown")
     @assertLessThan(crown_reduction, 1.0_r8, message="precondition: crown damage class 2 leaves some crown")
+    @assertTrue(crown_reduction /= trim_damaged, message="precondition: crown reduction differs from the trim")
 
-    call AssertRoundTrips(this%moss_pft, damaged, trim_partial, elongf_half)
+    call AssertRoundTrips(this%moss_pft, damaged, trim_damaged, elongf_half)
 
   end subroutine dbhFromBleaf_damagedCrown_invertsBleaf
 
