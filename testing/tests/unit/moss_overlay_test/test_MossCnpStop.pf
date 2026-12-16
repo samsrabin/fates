@@ -4,7 +4,9 @@ module test_MossCnpStop
   !   Tests that EDPftvarcon::FatesCheckParams stops a run that has a non-vascular (moss)
   !   PFT and uses the carbon-nitrogen-phosphorus PARTEH hypothesis. The moss growth
   !   scheme is written for the carbon-only hypothesis, so the combination has to be
-  !   refused at startup rather than run.
+  !   refused at startup rather than run. Two mirrors check that neither half of the
+  !   combination stops a run on its own: an all-vascular parameter set under CNP, and
+  !   the moss set under the carbon-only hypothesis.
   !
   !   The host-model switches FatesCheckParams reads are set in setUp and restored in
   !   tearDown, since other suites in this executable share them.
@@ -18,6 +20,8 @@ module test_MossCnpStop
   use FatesInterfaceTypesMod, only : hlm_use_fixed_biogeog
   use FatesInterfaceTypesMod, only : hlm_use_inventory_init
   use PRTGenericMod,          only : prt_cnp_flex_allom_hyp
+  use PRTGenericMod,          only : prt_carbon_allom_hyp
+  use PRTParametersMod,       only : prt_params
   use EDPftvarcon,            only : FatesCheckParams
   use FatesUnitTestUtils,     only : endrun_msg
   use MossOverlayFixtureMod,  only : InitMossOverlayGlobals
@@ -110,5 +114,48 @@ contains
     @assertExceptionRaised(expected_msg)
 
   end subroutine checkParams_mossUnderCnp_stops
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine checkParams_allVascularUnderCnp_passes(this)
+    ! FatesCheckParams must not stop a run under the CNP PARTEH hypothesis when no PFT
+    ! is non-vascular.
+    !
+    ! The moss column is marked vascular in memory and hlm_use_moss is off, so the
+    ! moss/vascular consistency check passes; everything else is as in
+    ! checkParams_mossUnderCnp_stops, including the CNP mode.
+    class(TestMossCnpStop), intent(inout) :: this
+
+    integer :: moss_pft ! index of the column the file marks non-vascular
+
+    moss_pft = findloc(prt_params%vascular(:), ifalse, dim=1)
+    prt_params%vascular(moss_pft) = itrue
+    hlm_use_moss = ifalse
+
+    call FatesCheckParams(is_master=.true.)
+
+    @assertFalse(anyExceptions(), message="FatesCheckParams stopped an all-vascular run under CNP")
+
+  end subroutine checkParams_allVascularUnderCnp_passes
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine checkParams_mossUnderCarbon_passes(this)
+    ! FatesCheckParams must not stop a run that has a moss PFT under the carbon-only
+    ! PARTEH hypothesis.
+    !
+    ! Everything as in checkParams_mossUnderCnp_stops except hlm_parteh_mode, which is
+    ! prt_carbon_allom_hyp.
+    class(TestMossCnpStop), intent(inout) :: this
+
+    hlm_parteh_mode = prt_carbon_allom_hyp
+
+    call FatesCheckParams(is_master=.true.)
+
+    @assertFalse(anyExceptions(), message="FatesCheckParams stopped a moss run under the carbon-only hypothesis")
+
+  end subroutine checkParams_mossUnderCarbon_passes
 
 end module test_MossCnpStop
