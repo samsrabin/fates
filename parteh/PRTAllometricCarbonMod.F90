@@ -601,7 +601,7 @@ module PRTAllometricCarbonMod
             ! increase storage, but not to replenish completely so we can still use some
             ! carbon for growth.
             store_below_target     = max(0.0_r8,target_store_c - store_c)
-            store_target_fraction  = max(0.0_r8, store_c/max(target_store_c,nearzero) )
+            store_target_fraction  = max(0.0_r8, store_c/max(target_store_c,1.0e3_r8) )
 
             store_c_flux           = min(store_below_target,carbon_balance * &
                  max(exp(-1.*store_target_fraction**4._r8) - exp( -1.0_r8 ),0.0_r8))
