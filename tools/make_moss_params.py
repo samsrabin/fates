@@ -142,14 +142,15 @@ MOSS_PFT_NAME = "non_vascular_phototroph"
 # Inputs for moss's leaf-based allometry
 #
 # Under the allometry set below, a moss cohort's dbh is its mat height
-# in centimetres, its crown area is a fixed footprint at any dbh, and its
+# in centimeters, its crown area is a fixed footprint at any dbh, and its
 # leaf carbon per plant is (mat height) x (footprint) x (live-mat carbon
 # density). The parameters that encode this are derived from the inputs
 # here, so changing an input cannot leave them inconsistent.
 # ----------------------------------------------------------------------
 
-# Ground area one moss plant covers [m2]: 50 cm2, a starting value to be
-# tuned. It is moss's crown area at every dbh and every site spread.
+# Ground area one moss plant covers [m2]: 50 cm2, a chosen starting value
+# to be tuned, not taken from Druel et al. or a measurement. It is moss's
+# crown area at every dbh and every site spread.
 MOSS_FOOTPRINT_M2 = 0.005
 
 # Carbon density of the live moss mat [kgC m-3]: the value of Druel et
@@ -218,17 +219,21 @@ def derived_d2bl1(c2b):
     """fates_allom_d2bl1 for leaf allometry mode 2 with d2bl2 = 1, where
     leaf carbon [kgC] = d2bl1 * dbh / c2b. Setting that equal to
     (dbh / 100 m cm-1) * footprint * density makes leaf carbon the mat's
-    carbon at height dbh centimetres."""
+    carbon at height dbh centimeters."""
     return c2b * MOSS_FOOTPRINT_M2 * MOSS_MAT_C_DENSITY / 100.0
 
 
 def derived_lmr_baserate(leaf_nc):
     """fates_maintresp_leaf_ryan1991_baserate [gC gN-1 s-1] at which FATES
     leaf maintenance respiration per gram of leaf carbon at 0 degC, before
-    any wetness or low-storage reduction, equals Druel's fm_resp. FATES's
-    rate per gram of leaf carbon is baserate * leaf N:C * the temperature
-    factor, per second; leaf N:C is what scales nitrogen per leaf area to
-    carbon per leaf area, so SLA cancels."""
+    any wetness or low-storage reduction, equals Druel's fm_resp at the top
+    of the canopy. There FATES's rate per gram of leaf carbon is baserate *
+    leaf N:C * the temperature factor, per second; leaf N:C is what scales
+    nitrogen per leaf area to carbon per leaf area, so SLA cancels. Below
+    the top, FATES also multiplies leaf respiration by its leaf-nitrogen
+    scaler, nscaler = exp(-kn * cumulative LAI), which is 1 only where no
+    leaf lies above, so deeper leaf layers respire less than fm_resp. (The
+    same scaler also lowers photosynthetic capacity with depth.)"""
     return MOSS_FM_RESP_0C / SECONDS_PER_DAY / leaf_nc / lmr_temperature_factor_0c()
 
 # Values applied to the moss (new, 15th) FATES PFT column after it is
@@ -331,7 +336,7 @@ MOSS_PFT_OVERRIDES = {
     # DailyPRTAllometricCarbon's repro_fraction calculation,
     # parteh/PRTAllometricCarbonMod.F90): below dbh_repro_threshold,
     # repro_fraction = seed_alloc; above it, repro_fraction = seed_alloc
-    # + seed_alloc_mature. Moss's dbh is its mat height in centimetres,
+    # + seed_alloc_mature. Moss's dbh is its mat height in centimeters,
     # so a 0.001 cm threshold sits far below any recruit (2 cm) and
     # every moss cohort is mature: its reproductive fraction is
     # seed_alloc (0.0, inherited from grass) + seed_alloc_mature (set
@@ -344,9 +349,10 @@ MOSS_PFT_OVERRIDES = {
     # leaf allometry (mode 2) has no cap: above it leaf would keep
     # growing at fixed height and leaf carbon would no longer be the
     # mat's carbon at its height. It must therefore stay above any mat
-    # height moss's self-shading loss allows, which 20 cm does
-    # comfortably at the live-mat carbon density above; revisit it if
-    # that density is lowered. The TRS tree test (allom_dbh_maxheight >
+    # height moss reaches. The intended limit on mat height is Druel et
+    # al. (2017)'s self-shading leaf loss (their Eq. 4), which at the
+    # live-mat carbon density above sets in at a mat height well below
+    # 20 cm; revisit the cap if that density is lowered. The TRS tree test (allom_dbh_maxheight >
     # min_max_dbh_for_trees, 15 cm, main/FatesConstantsMod.F90) is
     # irrelevant here because every TRS gate is conjoined with an
     # hlm_regeneration_model test (parteh/PRTAllometricCarbonMod.F90),
@@ -403,7 +409,7 @@ MOSS_PFT_OVERRIDES = {
     # zero btran still satisfies at a zero threshold, and the magnitude
     # (threshold - btran)/threshold would then evaluate 0/0.
     "fates_mort_scalar_hydrfailure": 0.0,
-    # --- moss's leaf-based allometry: dbh is mat height in centimetres,
+    # --- moss's leaf-based allometry: dbh is mat height in centimeters,
     #     crown area is the footprint, and leaf is the mat's carbon. The
     #     moss code (dbh_from_bleaf, the moss deficit draw, and the moss
     #     recruit trim) relies on the leaf mode, d2bl2, store priority,
@@ -438,12 +444,12 @@ MOSS_PFT_OVERRIDES = {
     "fates_allom_sai_scaler": 0.0,
     "fates_alloc_storage_cushion": 0.0,
     # No share of the day's carbon is set aside to replace leaf turnover
-    # before growth, so the whole day's NPP goes to growth and is split
-    # by the reproductive fraction (below), as Druel et al. (2017) do. A
-    # value above 0 would not emulate a share for replacing losses: with
-    # moss's dbh (and so its leaf target) following its leaf, the leaf
-    # put back could sit above target, so growth would skip leaf and send
-    # everything else to reproduction.
+    # ahead of growth. Moss's growth scheme is meant to send each day's
+    # carbon to growth, split by the reproductive fraction (below) as in
+    # Druel et al. (2017), after its leaf target has been reset to its
+    # leaf. A nonzero fraction puts leaf back ahead of that reset, which
+    # would leave leaf above its target, so growth would skip leaf and
+    # send the rest to reproduction.
     "fates_alloc_store_priority_frac": 0.0,
     # Specific leaf area [m2 gC-1]: 0.01, the value in the run.def of
     # Druel et al. (2017)'s simulations (their Table 2 gives 0.0084).

@@ -1028,8 +1028,9 @@ contains
      end if
 
      ! Moss growth relies on its leaf carbon being an exact, invertible function of
-     ! its dbh (mat height): dbh is set back from leaf on loss days (dbh_from_bleaf), so
-     ! every setting that would make the leaf target differ from that function, or
+     ! its dbh (mat height): dbh is set back from leaf when a moss carbon deficit is paid
+     ! from leaf (dbh_from_bleaf), so every setting that would make the leaf target
+     ! differ from that function, or
      ! store leaf carbon where the moss code does not look for it, is refused here.
      nleafage = size(prt_params%leaf_long,dim=2)
      do ipft = 1,npft
@@ -1055,10 +1056,11 @@ contains
 
         if ( abs(prt_params%leaf_stor_priority(ipft)) > nearzero ) then
            write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_alloc_store_priority_frac = 0:'
-           write(fates_log(),*) 'moss sends the whole day''s carbon to growth of leaf (mat height) and'
-           write(fates_log(),*) 'reproduction. A nonzero fraction first replaces leaf turnover, and with'
-           write(fates_log(),*) 'moss dbh following its leaf, that leaf can sit above its target, so'
-           write(fates_log(),*) 'growth would skip leaf and send all remaining carbon to reproduction.'
+           write(fates_log(),*) 'moss growth is meant to send each day''s carbon to growth of leaf (mat'
+           write(fates_log(),*) 'height) and reproduction after its leaf target has been reset to its leaf.'
+           write(fates_log(),*) 'A nonzero fraction puts leaf back ahead of that reset, which would leave'
+           write(fates_log(),*) 'leaf above its target, so growth would skip leaf and send the rest to'
+           write(fates_log(),*) 'reproduction.'
            write(fates_log(),*) 'pft number: ',ipft,' fates_alloc_store_priority_frac: ', &
                 prt_params%leaf_stor_priority(ipft)
            call endrun(msg='Non-vascular (moss) PFTs require fates_alloc_store_priority_frac = 0', &
