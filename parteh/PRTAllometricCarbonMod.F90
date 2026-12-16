@@ -1074,7 +1074,7 @@ module PRTAllometricCarbonMod
            if (dbh <= prt_params%dbh_repro_threshold(ipft)) then ! cap on leaf biomass
               repro_fraction = prt_params%seed_alloc(ipft)
            else
-              repro_fraction = prt_params%seed_alloc(ipft)
+              repro_fraction = prt_params%seed_alloc(ipft) + prt_params%seed_alloc_mature(ipft)
            end if ! End dbh check on if to add additional carbon to reproduction.
 
            ! If the TRS is switched on (with or w/o seedling dynamics) then reproductive allocation is
