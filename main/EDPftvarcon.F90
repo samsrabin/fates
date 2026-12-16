@@ -1054,7 +1054,7 @@ contains
                 additional_msg=errMsg(sourcefile, __LINE__))
         end if
 
-        if ( .false. .and. abs(prt_params%leaf_stor_priority(ipft)) > nearzero ) then
+        if ( abs(prt_params%leaf_stor_priority(ipft)) > nearzero ) then
            write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_alloc_store_priority_frac = 0:'
            write(fates_log(),*) 'moss growth is meant to send each day''s carbon to growth of leaf (mat'
            write(fates_log(),*) 'height) and reproduction after its leaf target has been reset to its leaf.'
