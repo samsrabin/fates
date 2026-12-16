@@ -22,6 +22,8 @@ module test_MossDeficitDraw
   use FatesConstantsMod,     only : moss_leaf_floor
   use FatesCohortMod,        only : fates_cohort_type
   use FatesFactoryMod,       only : CohortFactory
+  use FatesAllometryMod,     only : bleaf
+  use DamageMainMod,         only : GetCrownReduction
   use FatesInterfaceTypesMod, only : hlm_use_planthydro
   use FatesInterfaceTypesMod, only : hlm_use_sp
   use FatesInterfaceTypesMod, only : nleafage
@@ -74,6 +76,14 @@ module test_MossDeficitDraw
   real(r8), parameter :: deficit_fraction_partial = 0.25_r8
   real(r8), parameter :: deficit_fraction_exceeds = 2.0_r8
   real(r8), parameter :: surplus_fraction = 0.02_r8
+
+  ! Crown damage class and canopy trim of the damaged, trimmed moss cohort. Moss runs
+  ! untrimmed and undamaged, and every other moss test here holds both at that identity;
+  ! this pair moves both away from it, to different values, so that the dbh reset has to
+  ! pass the cohort's own damage class and trim to be on that cohort's identity. Class
+  ! 2's crown reduction comes from the parameter file's fates_history_damage_bin_edges.
+  integer,  parameter :: crowndamage_damaged = 2
+  real(r8), parameter :: trim_partial = 0.8_r8
 
   ! Grass cohort dbh [cm], below the grass column's dbh at maximum height
   real(r8), parameter :: dbh_grass = 3.0_r8
@@ -156,18 +166,31 @@ contains
 
   subroutine MakeMossOnIdentity(this, balance)
     !
-    ! Builds a moss cohort at dbh_moss with leaf exactly on the identity, all in the
-    ! first leaf age class, every other pool zero, rates zeroed, and the given carbon
-    ! balance.
+    ! Builds an untrimmed, undamaged moss cohort at dbh_moss with leaf exactly on the
+    ! identity and the given carbon balance; see SetMossPools for the rest.
     !
     class(TestMossDeficitDraw), intent(inout) :: this
     real(r8), intent(in) :: balance ! carbon balance handed to phase 1 [kgC]
 
+    call MakeCohort(this, this%moss_pft, dbh_moss)
+    call SetMossPools(this, leaf_per_dbh*dbh_moss, balance)
+
+  end subroutine MakeMossOnIdentity
+
+  ! ------------------------------------------------------------------------------------
+
+  subroutine SetMossPools(this, leaf, balance)
+    !
+    ! Sets the cohort's leaf, all in the first leaf age class, and every other pool to
+    ! zero, zeroes the rates, and sets the carbon balance.
+    !
+    class(TestMossDeficitDraw), intent(inout) :: this
+    real(r8), intent(in) :: leaf    ! leaf carbon [kgC]
+    real(r8), intent(in) :: balance ! carbon balance handed to phase 1 [kgC]
+
     integer :: iage ! leaf age class
 
-    call MakeCohort(this, this%moss_pft, dbh_moss)
-
-    call SetState(this%cohort%prt, leaf_organ, carbon12_element, leaf_per_dbh*dbh_moss, 1)
+    call SetState(this%cohort%prt, leaf_organ, carbon12_element, leaf, 1)
     do iage = 2, nleafage
        call SetState(this%cohort%prt, leaf_organ, carbon12_element, 0.0_r8, iage)
     end do
@@ -179,7 +202,7 @@ contains
     call this%cohort%prt%ZeroRates()
     this%cohort%npp_acc = balance
 
-  end subroutine MakeMossOnIdentity
+  end subroutine SetMossPools
 
   ! ------------------------------------------------------------------------------------
 
@@ -222,6 +245,60 @@ contains
     call this%cohort%prt%CheckMassConservation(this%moss_pft, 0)
 
   end subroutine phase1_mossDeficit_drawsFromLeaf
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine phase1_mossDeficitDamagedTrimmed_dbhOnOwnIdentity(this)
+    ! Phase 1 must pay a damaged, trimmed moss cohort's carbon deficit from leaf and
+    ! move dbh down along that cohort's own damaged, trimmed leaf-dbh identity.
+    !
+    ! Moss at dbh 2 cm, crown damage class 2 and canopy trim 0.8, with leaf on that
+    ! cohort's identity (bleaf at its damage class and trim, elongation 1 as for an
+    ! evergreen), storage zero, carbon balance minus a quarter of the leaf. The
+    ! assertions are those of phase1_mossDeficit_drawsFromLeaf, which holds damage and
+    ! trim at their identity. With d2bl2 1 the leaf target is proportional to dbh at any
+    ! damage class and trim, so the expected dbh is dbh_moss scaled by the leaf left
+    ! over the leaf at the start; a reset that dropped either the damage class or the
+    ! trim would land off it by the crown reduction or the trim.
+    class(TestMossDeficitDraw), intent(inout) :: this
+
+    real(r8) :: crown_reduction ! fraction of crown lost in class crowndamage_damaged [0-1]
+    real(r8) :: leaf_start      ! leaf before the call [kgC]
+    real(r8) :: deficit         ! carbon deficit handed to phase 1, positive [kgC]
+    real(r8) :: leaf_end        ! leaf after the call [kgC]
+    real(r8) :: store_end       ! storage after the call [kgC]
+    real(r8) :: expected        ! expected value of the quantity asserted next
+
+    call GetCrownReduction(crowndamage_damaged, crown_reduction)
+    @assertGreaterThan(crown_reduction, 0.0_r8, message="precondition: crown damage class 2 reduces the crown")
+    @assertLessThan(crown_reduction, 1.0_r8, message="precondition: crown damage class 2 leaves some crown")
+
+    call MakeCohort(this, this%moss_pft, dbh_moss)
+    this%cohort%crowndamage = crowndamage_damaged
+    this%cohort%canopy_trim = trim_partial
+    call bleaf(dbh_moss, this%moss_pft, crowndamage_damaged, trim_partial, 1.0_r8, leaf_start)
+    deficit = deficit_fraction_partial*leaf_start
+    call SetMossPools(this, leaf_start, -deficit)
+
+    call this%cohort%prt%DailyPRT(phase=1)
+
+    leaf_end = this%cohort%prt%GetState(leaf_organ, carbon12_element)
+    store_end = this%cohort%prt%GetState(store_organ, carbon12_element)
+
+    expected = leaf_start - deficit
+    @assertEqual(expected, leaf_end, tolerance=rel_tol*leaf_start, message="leaf after paying the deficit")
+    @assertEqual(0.0_r8, store_end, tolerance=rel_tol*leaf_start, message="storage carbon")
+    @assertEqual(0.0_r8, this%cohort%npp_acc, tolerance=rel_tol*leaf_start, message="carbon balance")
+
+    expected = dbh_moss*(leaf_end/leaf_start)
+    @assertEqual(expected, this%cohort%dbh, tolerance=rel_tol*expected, message="dbh on the damaged, trimmed identity")
+
+    expected = leaf_start - deficit
+    @assertEqual(expected, leaf_end + store_end + this%cohort%npp_acc, tolerance=rel_tol*leaf_start, message="leaf + storage + balance")
+    call this%cohort%prt%CheckMassConservation(this%moss_pft, 0)
+
+  end subroutine phase1_mossDeficitDamagedTrimmed_dbhOnOwnIdentity
 
   ! ------------------------------------------------------------------------------------
 
