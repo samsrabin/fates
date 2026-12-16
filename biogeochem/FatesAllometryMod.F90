@@ -679,6 +679,11 @@ contains
       ! Only the uncapped power law (leaf mode 2) has an inverse here. Several of the
       ! other leaf allometries stop growing leaf biomass at the diameter of maximum
       ! height, above which no single diameter corresponds to a given leaf biomass.
+      if (allom_lmode /= 2) then
+         write(fates_log(),*) 'pft: ',ipft,' allom_lmode: ',allom_lmode
+         call endrun(msg='dbh_from_bleaf supports only leaf allometry mode 2 (2par_pwr)', &
+              additional_msg=errMsg(sourcefile, __LINE__))
+      end if
 
       ! Undo the scalings bleaf applies to blmax, in the order bleaf applies them:
       ! canopy trim, then the crown damage reduction (if damaged) and the elongation
