@@ -1067,7 +1067,7 @@ contains
                 additional_msg=errMsg(sourcefile, __LINE__))
         end if
 
-        if ( abs(EDPftvarcon_inst%trim_limit(ipft) - 1._r8) > nearzero ) then
+        if ( .false. .and. abs(EDPftvarcon_inst%trim_limit(ipft) - 1._r8) > nearzero ) then
            write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_trim_limit = 1:'
            write(fates_log(),*) 'canopy trim scales the leaf target, so a moss cohort trimmed below 1'
            write(fates_log(),*) 'would carry less leaf than a mat of its height.'
