@@ -9,7 +9,8 @@ module test_MossStartupCheck
   !   breaks one of these on the moss column alone and asserts the stop's exact
   !   message. A mirror runs the check on the moss parameter file as committed, whose
   !   vascular columns break every per-PFT condition, so it also shows that the checks
-  !   apply to non-vascular PFTs only.
+  !   apply to non-vascular PFTs only. A second mirror shows that the leaf-age-class
+  !   check applies only when a moss PFT is present.
   !
   !   Every test runs under the carbon-only PARTEH hypothesis with moss on, in the
   !   cold-start, no-competition, fixed-biogeography configuration the moss parameter
@@ -49,7 +50,7 @@ module test_MossStartupCheck
   real(r8), parameter :: store_priority_bad = 0.6_r8 ! fates_alloc_store_priority_frac
   real(r8), parameter :: trim_limit_bad = 0.3_r8   ! fates_trim_limit
 
-  ! Number of leaf age classes in the leaf-age test: one more than moss allows
+  ! Number of leaf age classes in the leaf-age tests: one more than moss allows
   integer, parameter :: nleafage_bad = 2
 
 contains
@@ -231,5 +232,34 @@ contains
     @assertExceptionRaised(expected_msg)
 
   end subroutine checkParams_mossSeveralLeafAges_stops
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine checkParams_allVascularSeveralLeafAges_passes(this)
+    ! FatesCheckParams must not stop a run with more than one leaf age class when no PFT
+    ! is non-vascular.
+    !
+    ! Mirror of checkParams_mossSeveralLeafAges_stops, with the same two leaf age
+    ! classes; it differs only in that the moss column is marked vascular in memory and
+    ! hlm_use_moss is off, so that the moss/vascular consistency check passes. It fails
+    ! if the leaf-age-class stop were applied whether or not a moss PFT is present.
+    class(TestMossStartupCheck), intent(inout) :: this
+
+    real(r8), allocatable :: leaf_long_file(:,:)   ! [1:numpft, 1:1] leaf longevity as read
+
+    prt_params%vascular(this%moss_pft) = itrue
+    hlm_use_moss = ifalse
+
+    leaf_long_file = prt_params%leaf_long
+    deallocate(prt_params%leaf_long)
+    allocate(prt_params%leaf_long(size(leaf_long_file, dim=1), nleafage_bad))
+    prt_params%leaf_long(:,:) = spread(leaf_long_file(:,1), dim=2, ncopies=nleafage_bad)
+
+    call FatesCheckParams(is_master=.true.)
+
+    @assertFalse(anyExceptions(), message="FatesCheckParams stopped an all-vascular run with several leaf age classes")
+
+  end subroutine checkParams_allVascularSeveralLeafAges_passes
 
 end module test_MossStartupCheck
