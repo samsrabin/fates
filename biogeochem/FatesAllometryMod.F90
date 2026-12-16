@@ -2677,7 +2677,7 @@ contains
         ! fixed footprint), so no dbh can be recovered from it.  Return
         ! the unset value so that callers fall back on another estimate,
         ! e.g. fusion uses the number-weighted mean dbh.
-        if (.true.) then
+        if (abs(crown_area_to_dbh_exponent) < nearzero) then
            dbh = fates_unset_r8
            return
         end if
