@@ -108,11 +108,11 @@ contains
 
     integer :: j ! soil layer index
 
+    call InitMossOverlayGlobals()
+
     hlm_use_planthydro = ifalse
     hlm_use_sp = ifalse
     hlm_use_tree_damage = ifalse
-
-    call InitMossOverlayGlobals()
 
     this%moss_pft = findloc(prt_params%vascular(:), ifalse, dim=1)
     this%grass_pft = findloc(prt_params%vascular(:) == itrue .and. prt_params%woody(:) == ifalse, .true., dim=1)
