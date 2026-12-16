@@ -226,14 +226,18 @@ def derived_d2bl1(c2b):
 def derived_lmr_baserate(leaf_nc):
     """fates_maintresp_leaf_ryan1991_baserate [gC gN-1 s-1] at which FATES
     leaf maintenance respiration per gram of leaf carbon at 0 degC, before
-    any wetness or low-storage reduction, equals Druel's fm_resp at the top
-    of the canopy. There FATES's rate per gram of leaf carbon is baserate *
-    leaf N:C * the temperature factor, per second; leaf N:C is what scales
-    nitrogen per leaf area to carbon per leaf area, so SLA cancels. Below
-    the top, FATES also multiplies leaf respiration by its leaf-nitrogen
-    scaler, nscaler = exp(-kn * cumulative LAI), which is 1 only where no
-    leaf lies above, so deeper leaf layers respire less than fm_resp. (The
-    same scaler also lowers photosynthetic capacity with depth.)"""
+    any wetness or low-storage reduction, equals Druel's fm_resp, apart
+    from the leaf-nitrogen scaling described next. Without that scaling,
+    FATES's rate per gram of leaf carbon is baserate * leaf N:C * the
+    temperature factor, per second; leaf N:C is what scales nitrogen per
+    leaf area to carbon per leaf area, so SLA cancels. On top of that,
+    FATES also multiplies leaf respiration by its leaf-nitrogen scaler,
+    nscaler = exp(-kn * cumulative LAI), where cumulative LAI runs from the
+    top of the patch's canopy to the middle of the leaf layer, so the
+    equality holds exactly only in the limit of no leaf above the layer;
+    moss beneath other canopy layers, and deeper leaf layers, respire less
+    than fm_resp. (The same scaler also lowers photosynthetic capacity with
+    depth.)"""
     return MOSS_FM_RESP_0C / SECONDS_PER_DAY / leaf_nc / lmr_temperature_factor_0c()
 
 # Values applied to the moss (new, 15th) FATES PFT column after it is
