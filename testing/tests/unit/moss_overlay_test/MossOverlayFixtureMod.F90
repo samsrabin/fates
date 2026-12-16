@@ -6,25 +6,43 @@ module MossOverlayFixtureMod
   !   InitializeGlobals all allocate module arrays without checking whether they are
   !   already allocated, so a second call of any of them aborts the whole executable.
   !   Every suite in this directory therefore initializes globals only through
-  !   InitMossOverlayGlobals, which does the work on its first call and nothing on later
-  !   ones.
+  !   InitMossOverlayGlobals, which does the initialization on its first call only.
   !
   !   Parameters are read from parameter_files/fates_params_moss.json, whose path CMake
-  !   passes in as FATES_MOSS_PARAM_FILE. Because the suites share prt_params and every
-  !   other parameter structure, a suite must not rely on a value another suite may have
-  !   overwritten: each suite's setUp writes every in-memory parameter override it
-  !   depends on, after calling InitMossOverlayGlobals.
+  !   passes in as FATES_MOSS_PARAM_FILE.
+  !
+  !   The suites share every module variable, so the first call also takes a snapshot,
+  !   and every later call restores it before returning. The snapshot covers prt_params
+  !   (as read from the file) and the host-model switches the suites set:
+  !   hlm_parteh_mode, hlm_use_moss, hlm_nu_com, hlm_use_planthydro, hlm_use_sp,
+  !   hlm_use_tree_damage, hlm_use_nocomp, hlm_use_fixed_biogeog and
+  !   hlm_use_inventory_init. Nothing else is reset: in particular not EDPftvarcon_inst,
+  !   lb_params or the other parameter structures, which no suite overrides. A suite
+  !   that starts overriding anything outside the snapshot must add it here. Each
+  !   suite's setUp calls InitMossOverlayGlobals first and then writes every override
+  !   it depends on, so each test starts from the file and its own overrides, whatever
+  !   ran before it.
   !
   use FatesConstantsMod,           only : r8 => fates_r8
   use FatesFactoryMod,             only : InitializeGlobals
   use FatesUnitTestParamReaderMod, only : ReadParameters
   use PRTInitParamsFatesMod,       only : PRTDerivedParams
   use PRTParametersMod,            only : prt_params
+  use PRTParametersMod,            only : prt_param_type
   use EDParamsMod,                 only : ED_val_history_sizeclass_bin_edges
   use EDParamsMod,                 only : ED_val_history_ageclass_bin_edges
   use FatesInterfaceTypesMod,      only : numpft
   use FatesInterfaceTypesMod,      only : nlevsclass
   use FatesInterfaceTypesMod,      only : nlevage
+  use FatesInterfaceTypesMod,      only : hlm_parteh_mode
+  use FatesInterfaceTypesMod,      only : hlm_use_moss
+  use FatesInterfaceTypesMod,      only : hlm_nu_com
+  use FatesInterfaceTypesMod,      only : hlm_use_planthydro
+  use FatesInterfaceTypesMod,      only : hlm_use_sp
+  use FatesInterfaceTypesMod,      only : hlm_use_tree_damage
+  use FatesInterfaceTypesMod,      only : hlm_use_nocomp
+  use FatesInterfaceTypesMod,      only : hlm_use_fixed_biogeog
+  use FatesInterfaceTypesMod,      only : hlm_use_inventory_init
 
   implicit none
   private
@@ -33,6 +51,19 @@ module MossOverlayFixtureMod
 
   ! Set once the work in InitMossOverlayGlobals has been done
   logical, save :: initialized = .false.
+
+  ! Snapshot taken at the end of the first call, restored on every later one.
+  ! prt_param_type has only allocatable components, so assignment is a deep copy.
+  type(prt_param_type), save :: prt_params_snapshot
+  integer, save :: parteh_mode_snapshot
+  integer, save :: use_moss_snapshot
+  character(len=len(hlm_nu_com)), save :: nu_com_snapshot
+  integer, save :: use_planthydro_snapshot
+  integer, save :: use_sp_snapshot
+  integer, save :: use_tree_damage_snapshot
+  integer, save :: use_nocomp_snapshot
+  integer, save :: use_fixed_biogeog_snapshot
+  integer, save :: use_inventory_init_snapshot
 
   ! Time step InitializeGlobals defines its running means with [s]. Nothing in these
   ! suites reads the running means; the value only has to be valid.
@@ -44,9 +75,13 @@ contains
     !
     ! Reads the moss parameter file and initializes the FATES globals the factories,
     ! PARTEH and the parameter checks need, the first time it is called in this
-    ! executable; does nothing after.
+    ! executable; on every later call, restores the snapshot described in the module
+    ! header instead.
     !
-    if (initialized) return
+    if (initialized) then
+       call RestoreSnapshot()
+       return
+    end if
 
     call ReadParameters(FATES_MOSS_PARAM_FILE)
 
@@ -61,8 +96,48 @@ contains
     nlevage = size(ED_val_history_ageclass_bin_edges, dim=1)
 
     call InitializeGlobals(step_size)
+
+    call TakeSnapshot()
     initialized = .true.
 
   end subroutine InitMossOverlayGlobals
+
+  ! ------------------------------------------------------------------------------------
+
+  subroutine TakeSnapshot()
+    !
+    ! Records prt_params and the host-model switches listed in the module header.
+    !
+    prt_params_snapshot = prt_params
+    parteh_mode_snapshot = hlm_parteh_mode
+    use_moss_snapshot = hlm_use_moss
+    nu_com_snapshot = hlm_nu_com
+    use_planthydro_snapshot = hlm_use_planthydro
+    use_sp_snapshot = hlm_use_sp
+    use_tree_damage_snapshot = hlm_use_tree_damage
+    use_nocomp_snapshot = hlm_use_nocomp
+    use_fixed_biogeog_snapshot = hlm_use_fixed_biogeog
+    use_inventory_init_snapshot = hlm_use_inventory_init
+
+  end subroutine TakeSnapshot
+
+  ! ------------------------------------------------------------------------------------
+
+  subroutine RestoreSnapshot()
+    !
+    ! Puts back what TakeSnapshot recorded.
+    !
+    prt_params = prt_params_snapshot
+    hlm_parteh_mode = parteh_mode_snapshot
+    hlm_use_moss = use_moss_snapshot
+    hlm_nu_com = nu_com_snapshot
+    hlm_use_planthydro = use_planthydro_snapshot
+    hlm_use_sp = use_sp_snapshot
+    hlm_use_tree_damage = use_tree_damage_snapshot
+    hlm_use_nocomp = use_nocomp_snapshot
+    hlm_use_fixed_biogeog = use_fixed_biogeog_snapshot
+    hlm_use_inventory_init = use_inventory_init_snapshot
+
+  end subroutine RestoreSnapshot
 
 end module MossOverlayFixtureMod
