@@ -37,7 +37,7 @@ module PRTInitParamsFatesMod
   use FatesAllometryMod, only : exponential_2p_profile_type
   use FatesAllometryMod, only : top_layer_profile_type
   use PRTGenericMod, only : StorageNutrientTarget
-  use EDTypesMod,          only : init_recruit_trim
+  use EDTypesMod,          only : recruit_canopy_trim
   use FatesConstantsMod,   only : ievergreen
   use FatesConstantsMod,   only : isemi_stress_decid
   use JSONParameterUtilsMod,only : params_type,param_type
@@ -1356,13 +1356,13 @@ contains
 
      ! For all tissues, assume tissues of new recruits will be fully flushed.
      call h2d_allom(EDPftvarcon_inst%hgt_min(ft),ft,dbh)
-     call bleaf(dbh,ft,not_damaged,init_recruit_trim, 1.0_r8, c_leaf)
-     call bfineroot(dbh,ft,init_recruit_trim,l2fr, 1.0_r8,c_fnrt)
-     call bsap_allom(dbh,ft,not_damaged,init_recruit_trim, 1.0_r8,a_sapw, c_sapw)
+     call bleaf(dbh,ft,not_damaged,recruit_canopy_trim(ft), 1.0_r8, c_leaf)
+     call bfineroot(dbh,ft,recruit_canopy_trim(ft),l2fr, 1.0_r8,c_fnrt)
+     call bsap_allom(dbh,ft,not_damaged,recruit_canopy_trim(ft), 1.0_r8,a_sapw, c_sapw)
      call bagw_allom(dbh,ft,not_damaged, 1.0_r8,c_agw)
      call bbgw_allom(dbh,ft, 1.0_r8,c_bgw)
      call bdead_allom(c_agw,c_bgw,c_sapw,ft,c_struct)
-     call bstore_allom(dbh,ft,not_damaged,init_recruit_trim,c_store)
+     call bstore_allom(dbh,ft,not_damaged,recruit_canopy_trim(ft),c_store)
 
      ! Total carbon in a newly recruited plant
      c_total = c_leaf + c_fnrt + c_sapw + c_struct + c_store

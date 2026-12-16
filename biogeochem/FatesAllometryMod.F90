@@ -668,7 +668,38 @@ contains
     real(r8),intent(in)    :: elongf_leaf   ! Leaf elongation factor (phenology)
     real(r8),intent(out)   :: d             ! plant diameter [cm]
 
-    d = 0._r8
+    real(r8) :: blmax            ! untrimmed, fully elongated, undamaged leaf biomass [kgC]
+    real(r8) :: crown_reduction  ! fraction of the crown lost to damage [0-1]
+
+    associate( allom_lmode => prt_params%allom_lmode(ipft),  &
+               p1          => prt_params%allom_d2bl1(ipft),  &
+               p2          => prt_params%allom_d2bl2(ipft),  &
+               c2b         => prt_params%c2b(ipft))
+
+      ! Only the uncapped power law (leaf mode 2) has an inverse here. Several of the
+      ! other leaf allometries stop growing leaf biomass at the diameter of maximum
+      ! height, above which no single diameter corresponds to a given leaf biomass.
+      if (allom_lmode /= 2) then
+         write(fates_log(),*) 'dbh_from_bleaf supports only leaf allometry mode 2 (2par_pwr)'
+         write(fates_log(),*) 'pft: ',ipft,' allom_lmode: ',allom_lmode
+         write(fates_log(),*) 'Aborting'
+         call endrun(msg=errMsg(sourcefile, __LINE__))
+      end if
+
+      ! Undo the scalings bleaf applies to blmax, in the order bleaf applies them:
+      ! canopy trim, then the crown damage reduction (if damaged) and the elongation
+      ! factor.
+      if ( crowndamage > 1 ) then
+         call GetCrownReduction(crowndamage, crown_reduction)
+         blmax = bl / (elongf_leaf * canopy_trim * (1.0_r8 - crown_reduction))
+      else
+         blmax = bl / (elongf_leaf * canopy_trim)
+      end if
+
+      ! Invert d2blmax_2pwr: blmax = p1 * d**p2 / c2b
+      d = (blmax * c2b / p1)**(1.0_r8 / p2)
+
+    end associate
 
   end subroutine dbh_from_bleaf
 

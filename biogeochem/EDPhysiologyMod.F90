@@ -92,7 +92,7 @@ module EDPhysiologyMod
   use EDTypesMod          , only : phen_dstat_timeon
   use EDTypesMod          , only : phen_dstat_pshed
   use EDTypesMod          , only : phen_dstat_pshed
-  use EDTypesMod          , only : init_recruit_trim
+  use EDTypesMod          , only : recruit_canopy_trim
   use shr_log_mod           , only : errMsg => shr_log_errMsg
   use FatesGlobals          , only : fates_log
   use FatesGlobals          , only : endrun => fates_endrun
@@ -2606,15 +2606,15 @@ contains
             end select
 
             ! calculate live pools
-            call bleaf(dbh, ft, crowndamage, init_recruit_trim, efleaf_coh,    &
+            call bleaf(dbh, ft, crowndamage, recruit_canopy_trim(ft), efleaf_coh,    &
                c_leaf)
-            call bfineroot(dbh, ft, init_recruit_trim, l2fr, effnrt_coh, c_fnrt)
-            call bsap_allom(dbh, ft, crowndamage, init_recruit_trim,           &
+            call bfineroot(dbh, ft, recruit_canopy_trim(ft), l2fr, effnrt_coh, c_fnrt)
+            call bsap_allom(dbh, ft, crowndamage, recruit_canopy_trim(ft),           &
                efstem_coh, a_sapw, c_sapw)
             call bagw_allom(dbh, ft, crowndamage, efstem_coh, c_agw)
             call bbgw_allom(dbh, ft, efstem_coh, c_bgw)
             call bdead_allom(c_agw, c_bgw, c_sapw, ft, c_struct)
-            call bstore_allom(dbh, ft, crowndamage, init_recruit_trim, c_store)
+            call bstore_allom(dbh, ft, crowndamage, recruit_canopy_trim(ft), c_store)
 
             ! cycle through available carbon and nutrients, find the limiting element
             ! to dictate the total number of plants that can be generated
@@ -2793,7 +2793,7 @@ contains
 
                call create_cohort(currentSite, currentPatch, ft, cohort_n,     &
                   height, 0.0_r8, dbh, prt, efleaf_coh, effnrt_coh, efstem_coh,  &
-                  leaf_status, recruitstatus, init_recruit_trim, 0.0_r8,       &
+                  leaf_status, recruitstatus, recruit_canopy_trim(ft), 0.0_r8,       &
                   currentPatch%NCL_p, crowndamage, currentSite%spread, bc_in)
 
                ! Note that if hydraulics is on, the number of cohorts may have

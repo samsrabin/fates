@@ -34,6 +34,7 @@ module PRTAllometricCarbonMod
   use FatesAllometryMod   , only : bagw_allom
   use FatesAllometryMod   , only : h_allom
   use FatesAllometryMod   , only : CheckIntegratedAllometries
+  use FatesAllometryMod   , only : dbh_from_bleaf
 
   use FatesGlobals        , only : endrun => fates_endrun
   use FatesGlobals        , only : fates_log
@@ -51,6 +52,8 @@ module PRTAllometricCarbonMod
   use FatesConstantsMod   , only : calloc_abs_error
   use FatesConstantsMod   , only : nearzero
   use FatesConstantsMod   , only : itrue
+  use FatesConstantsMod   , only : ifalse
+  use FatesConstantsMod   , only : moss_leaf_floor
   use FatesConstantsMod   , only : years_per_day
   use FatesInterfaceTypesMod, only : hlm_day_of_year
   use FatesInterfaceTypesMod, only : hlm_regeneration_model
@@ -352,6 +355,7 @@ module PRTAllometricCarbonMod
     real(r8) :: sapw_c_flux           ! Transfer into sapwood at various stages [kgC]
     real(r8) :: store_c_flux          ! Transfer into storage at various stages [kgC]
     real(r8) :: repro_c_flux          ! Transfer into reproduction at the final stage [kgC]
+    real(r8) :: leaf_c_draw           ! Leaf carbon a non-vascular plant spends on a deficit [kgC]
     real(r8) :: struct_c_flux         ! Transfer into structure at various stages [kgC]
 
     real(r8),dimension(max_nleafage) :: leaf_c0 
@@ -581,6 +585,27 @@ module PRTAllometricCarbonMod
             ! carbon_balance will become negative, in which case we will deplete carbon from
             ! storage in the next step.
             carbon_balance    = carbon_balance - ( leaf_c_flux + fnrt_c_flux )
+         end if
+
+         ! -----------------------------------------------------------------------------------
+         ! III 1/2. Non-vascular plants (moss) pay a carbon deficit from leaf.
+         !      Moss carries no storage, and its maintenance respiration is leaf dark
+         !      respiration alone, so a deficit is charged to the leaf that incurred it
+         !      rather than sent to storage. Moss leaf, height, and dbh are one quantity,
+         !      so dbh is reset from the new leaf here and height does not lag a day.
+         !      The draw stops at moss_leaf_floor so that leaf, and with it dbh, stays
+         !      above zero; a cohort left at the floor is below the termination
+         !      threshold and is removed as carbon-starved later the same day. Whatever
+         !      the floor leaves undrawn is taken from storage below, as for any plant.
+         !      This must come after the leaf_c0 snapshot above, so that the draw is
+         !      counted in the leaf net allocation and PARTEH's mass check balances.
+         !      Moss has a single leaf age class, so leaf_c(1) holds all of its leaf.
+         ! -----------------------------------------------------------------------------------
+         if ( prt_params%vascular(ipft) == ifalse .and. carbon_balance < 0.0_r8 ) then
+            leaf_c_draw    = max(0.0_r8, min(-carbon_balance, leaf_c(1) - moss_leaf_floor))
+            leaf_c(1)      = leaf_c(1) - leaf_c_draw
+            carbon_balance = carbon_balance + leaf_c_draw
+            call dbh_from_bleaf(leaf_c(1), ipft, crowndamage, canopy_trim, elongf_leaf, dbh)
          end if
 
          ! -----------------------------------------------------------------------------------
