@@ -1020,10 +1020,11 @@ contains
         call endrun(msg=errMsg(sourcefile, __LINE__))
      end if
 
-     ! The moss branches exist only in the carbon-only allocation
+     ! Moss allocation is implemented only for the carbon-only PARTEH hypothesis
      if ( hlm_parteh_mode == prt_cnp_flex_allom_hyp .and. &
           any(prt_params%vascular(1:npft) == ifalse) ) then
-        call endrun(msg='Non-vascular (moss) PFTs require hlm_parteh_mode = prt_carbon_allom_hyp')
+        call endrun(msg='Non-vascular (moss) PFTs require hlm_parteh_mode = prt_carbon_allom_hyp', &
+             additional_msg=errMsg(sourcefile, __LINE__))
      end if
 
      select case (hlm_parteh_mode)

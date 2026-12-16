@@ -364,11 +364,12 @@ contains
         
 
          ! live biomass pools are terminally depleted
-         ! Non-vascular (moss) PFTs have no storage pool, so low storage
-         ! only terminates vascular PFTs.
+         ! A non-vascular (moss) PFT with no storage target has no storage
+         ! pool, so low storage does not terminate it.
          if ( ( sapw_c+leaf_c+fnrt_c ) < 1e-10_r8  .or.  &
                (store_c  < 1e-10_r8 .and. &
-               prt_params%vascular(currentCohort%pft) /= ifalse)) then
+               (prt_params%vascular(currentCohort%pft) /= ifalse .or. &
+               prt_params%cushion(currentCohort%pft) > 0._r8))) then
             terminate = itrue
             termination_type = i_term_mort_type_cstarv
             if ( debug ) then
