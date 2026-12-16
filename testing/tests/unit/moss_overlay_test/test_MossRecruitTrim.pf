@@ -30,8 +30,9 @@ contains
   subroutine setUp(this)
     class(TestMossRecruitTrim), intent(inout) :: this
 
-    ! recruit_canopy_trim reads only prt_params%vascular, which no suite overrides, so
-    ! there are no overrides to write here.
+    ! recruit_canopy_trim reads only prt_params%vascular. Other suites do override it,
+    ! but InitMossOverlayGlobals restores prt_params from its snapshot of the file's
+    ! values on every call, so there are no overrides to write here.
     call InitMossOverlayGlobals()
 
   end subroutine setUp
