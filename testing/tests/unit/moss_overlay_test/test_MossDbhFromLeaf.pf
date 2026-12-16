@@ -68,6 +68,10 @@ module test_MossDbhFromLeaf
   real(r8), parameter :: elongf_full = 1.0_r8
   real(r8), parameter :: elongf_half = 0.5_r8
 
+  ! A leaf allometry mode other than 2: mode 3, the power law capped at the dbh of
+  ! maximum height, above which no single dbh has a given leaf biomass.
+  integer, parameter :: lmode_capped = 3
+
   ! Crown damage classes. Class 2's crown reduction is read from the parameter file's
   ! fates_history_damage_bin_edges; the damaged test checks that it is nonzero.
   integer, parameter :: undamaged = 1
@@ -214,5 +218,31 @@ contains
     call AssertRoundTrips(this%moss_pft, damaged, trim_partial, elongf_half)
 
   end subroutine dbhFromBleaf_damagedCrown_invertsBleaf
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine dbhFromBleaf_otherLeafMode_stops(this)
+    ! dbh_from_bleaf must stop the run for a PFT whose leaf allometry is not the
+    ! uncapped power law, rather than apply that law's inverse to a different allometry.
+    !
+    ! The moss column with leaf mode 3 (capped at the dbh of maximum height) and the
+    ! other settings of setUp, which writes leaf mode 2 back before the next test. The
+    ! leaf passed is what mode 2 gives at 2 cm, so the parameters are ones the inverse
+    ! could otherwise compute with. The stop's message is only the source file and line,
+    ! so the assertion checks that an endrun was raised without matching its text, which
+    ! would break on any edit above that line.
+    class(TestMossDbhFromLeaf), intent(inout) :: this
+
+    real(r8) :: leaf    ! leaf carbon passed in [kgC]
+    real(r8) :: dbh_out ! dbh dbh_from_bleaf returns [cm]
+
+    call bleaf(dbh_values(2), this%moss_pft, undamaged, trim_full, elongf_full, leaf)
+    prt_params%allom_lmode(this%moss_pft) = lmode_capped
+
+    call dbh_from_bleaf(leaf, this%moss_pft, undamaged, trim_full, elongf_full, dbh_out)
+    @assertExceptionRaised()
+
+  end subroutine dbhFromBleaf_otherLeafMode_stops
 
 end module test_MossDbhFromLeaf
