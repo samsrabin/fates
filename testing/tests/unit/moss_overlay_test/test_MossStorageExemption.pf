@@ -88,9 +88,10 @@ module test_MossStorageExemption
   ! the storage clause of the starvation test can apply.
   real(r8), parameter :: leaf_c_test = 1.0e-3_r8
 
-  ! Moss storage cushion (fates_alloc_storage_cushion). The storage target is
-  ! proportional to it, so zero means no storage target. The positive value is the
-  ! moss parameter file's own.
+  ! Storage cushion (fates_alloc_storage_cushion). The storage target is
+  ! proportional to it, so zero means no storage target. setUp gives the zero value
+  ! to both the moss and grass columns; the positive value is used for moss only and
+  ! is the moss parameter file's own.
   real(r8), parameter :: cushion_no_storage_target = 0.0_r8
   real(r8), parameter :: cushion_with_storage_target = 1.2_r8
 
