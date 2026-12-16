@@ -867,7 +867,7 @@ contains
      integer, intent(in) :: ipft  ! PFT index
      real(r8)            :: canopy_trim  ! initial canopy trim [0-1]
 
-     canopy_trim = 1.0_r8
+     canopy_trim = init_recruit_trim
 
    end function recruit_canopy_trim
 
