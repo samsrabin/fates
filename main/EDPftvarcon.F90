@@ -1045,7 +1045,7 @@ contains
                 additional_msg=errMsg(sourcefile, __LINE__))
         end if
 
-        if ( .false. .and. abs(prt_params%allom_d2bl2(ipft) - 1._r8) > nearzero ) then
+        if ( abs(prt_params%allom_d2bl2(ipft) - 1._r8) > nearzero ) then
            write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_allom_d2bl2 = 1:'
            write(fates_log(),*) 'moss leaf carbon must be linear in dbh (mat height), so that'
            write(fates_log(),*) 'leaf carbon is the carbon of a mat of that height.'
