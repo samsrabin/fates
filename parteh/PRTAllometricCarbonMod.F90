@@ -605,7 +605,7 @@ module PRTAllometricCarbonMod
             leaf_c_draw    = max(0.0_r8, min(-carbon_balance, leaf_c(1) - moss_leaf_floor))
             leaf_c(1)      = leaf_c(1) - leaf_c_draw
             carbon_balance = carbon_balance + leaf_c_draw
-            call dbh_from_bleaf(leaf_c(1), ipft, crowndamage, canopy_trim, elongf_leaf, dbh)
+            call dbh_from_bleaf(leaf_c(1), ipft, 1, canopy_trim, elongf_leaf, dbh)
          end if
 
          ! -----------------------------------------------------------------------------------
