@@ -368,8 +368,7 @@ contains
          ! pool, so low storage does not terminate it.
          if ( ( sapw_c+leaf_c+fnrt_c ) < 1e-10_r8  .or.  &
                (store_c  < 1e-10_r8 .and. &
-               (prt_params%vascular(currentCohort%pft) /= ifalse .or. &
-               prt_params%cushion(currentCohort%pft) > 0._r8))) then
+               prt_params%cushion(currentCohort%pft) > 0._r8)) then
             terminate = itrue
             termination_type = i_term_mort_type_cstarv
             if ( debug ) then
