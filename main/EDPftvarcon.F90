@@ -1036,7 +1036,7 @@ contains
      do ipft = 1,npft
         if ( prt_params%vascular(ipft) /= ifalse ) cycle
 
-        if ( .false. .and. prt_params%allom_lmode(ipft) /= 2 ) then
+        if ( prt_params%allom_lmode(ipft) /= 2 ) then
            write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_allom_lmode = 2 (2par_pwr):'
            write(fates_log(),*) 'moss dbh is set from leaf carbon by inverting the leaf allometry,'
            write(fates_log(),*) 'and only that leaf allometry mode has an inverse in dbh_from_bleaf.'
