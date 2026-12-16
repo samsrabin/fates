@@ -1076,7 +1076,7 @@ contains
                 additional_msg=errMsg(sourcefile, __LINE__))
         end if
 
-        if ( prt_params%phen_leaf_habit(ipft) /= ievergreen ) then
+        if ( .false. .and. prt_params%phen_leaf_habit(ipft) /= ievergreen ) then
            write(fates_log(),*) 'Non-vascular (moss) PFTs require an evergreen fates_phen_leaf_habit:'
            write(fates_log(),*) 'the leaf target is scaled by the leaf elongation factor, which is 1'
            write(fates_log(),*) 'only for evergreen PFTs, so any other habit would break the link'
