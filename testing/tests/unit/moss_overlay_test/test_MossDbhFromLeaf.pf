@@ -24,6 +24,7 @@ module test_MossDbhFromLeaf
   use EDParamsMod,           only : ED_val_history_damage_bin_edges
   use PRTParametersMod,      only : prt_params
   use MossOverlayFixtureMod, only : InitMossOverlayGlobals
+  use FatesUnitTestUtils,    only : endrun_msg
   use funit
 
   implicit none
@@ -229,19 +230,20 @@ contains
     ! The moss column with leaf mode 3 (capped at the dbh of maximum height) and the
     ! other settings of setUp, which writes leaf mode 2 back before the next test. The
     ! leaf passed is what mode 2 gives at 2 cm, so the parameters are ones the inverse
-    ! could otherwise compute with. The stop's message is only the source file and line,
-    ! so the assertion checks that an endrun was raised without matching its text, which
-    ! would break on any edit above that line.
+    ! could otherwise compute with. The assertion matches the stop's message, so an
+    ! endrun from anywhere else does not satisfy it.
     class(TestMossDbhFromLeaf), intent(inout) :: this
 
     real(r8) :: leaf    ! leaf carbon passed in [kgC]
     real(r8) :: dbh_out ! dbh dbh_from_bleaf returns [cm]
+    character(len=:), allocatable :: expected_msg ! message the stop must raise
 
     call bleaf(dbh_values(2), this%moss_pft, undamaged, trim_full, elongf_full, leaf)
     prt_params%allom_lmode(this%moss_pft) = lmode_capped
 
+    expected_msg = endrun_msg('dbh_from_bleaf supports only leaf allometry mode 2 (2par_pwr)')
     call dbh_from_bleaf(leaf, this%moss_pft, undamaged, trim_full, elongf_full, dbh_out)
-    @assertExceptionRaised()
+    @assertExceptionRaised(expected_msg)
 
   end subroutine dbhFromBleaf_otherLeafMode_stops
 
