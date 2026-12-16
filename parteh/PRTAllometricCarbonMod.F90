@@ -601,7 +601,7 @@ module PRTAllometricCarbonMod
          !      counted in the leaf net allocation and PARTEH's mass check balances.
          !      Moss has a single leaf age class, so leaf_c(1) holds all of its leaf.
          ! -----------------------------------------------------------------------------------
-         if ( carbon_balance < 0.0_r8 ) then
+         if ( prt_params%vascular(ipft) == ifalse .and. carbon_balance < 0.0_r8 ) then
             leaf_c_draw    = max(0.0_r8, min(-carbon_balance, leaf_c(1) - moss_leaf_floor))
             leaf_c(1)      = leaf_c(1) - leaf_c_draw
             carbon_balance = carbon_balance + leaf_c_draw
