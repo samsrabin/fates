@@ -37,6 +37,7 @@ module EDTypesMod
   use FatesConstantsMod,     only : n_dbh_bins, n_dist_types
   use shr_log_mod,           only : errMsg => shr_log_errMsg
   use SFFireWeatherMod,      only : fire_weather
+  use PRTParametersMod,      only : prt_params
 
   implicit none
   private               ! By default everything is private
@@ -609,6 +610,7 @@ module EDTypesMod
   public :: dump_site
   public :: CalculateTreeGrassAreaSite
   public :: set_patchno
+  public :: recruit_canopy_trim
   
 contains
 
@@ -855,5 +857,18 @@ contains
      endif
 
    end function get_secondary_young_fraction
+
+   ! ============================================================================
+
+   function recruit_canopy_trim(ipft) result(canopy_trim)
+
+     ! The canopy trim a new recruit of PFT ipft starts with
+
+     integer, intent(in) :: ipft  ! PFT index
+     real(r8)            :: canopy_trim  ! initial canopy trim [0-1]
+
+     canopy_trim = init_recruit_trim
+
+   end function recruit_canopy_trim
 
 end module EDTypesMod

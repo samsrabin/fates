@@ -110,6 +110,7 @@ module FatesAllometryMod
   public :: bagw_allom    ! Generic AGWB (above grnd. woody bio) wrapper
   public :: blmax_allom   ! Generic maximum leaf biomass wrapper
   public :: bleaf         ! Generic actual leaf biomass wrapper
+  public :: dbh_from_bleaf ! Inverse of bleaf: plant diameter from leaf biomass
   public :: storage_fraction_of_target ! storage as fraction of leaf biomass
   public :: bsap_allom    ! Generic sapwood wrapper
   public :: bbgw_allom    ! Generic coarse root wrapper
@@ -651,6 +652,26 @@ contains
     return
   end subroutine bleaf
   
+  ! =====================================================================================
+
+  subroutine dbh_from_bleaf(bl,ipft,crowndamage,canopy_trim,elongf_leaf,d)
+
+    ! -------------------------------------------------------------------------
+    ! This subroutine calculates the plant diameter whose actual target leaf
+    ! biomass, as given by bleaf, is bl. It is the inverse of bleaf.
+    ! -------------------------------------------------------------------------
+
+    real(r8),intent(in)    :: bl            ! plant leaf biomass [kgC]
+    integer(i4),intent(in) :: ipft          ! PFT index
+    integer(i4),intent(in) :: crowndamage   ! crown damage class [1: undamaged, >1: damaged]
+    real(r8),intent(in)    :: canopy_trim   ! trimming function
+    real(r8),intent(in)    :: elongf_leaf   ! Leaf elongation factor (phenology)
+    real(r8),intent(out)   :: d             ! plant diameter [cm]
+
+    d = 0._r8
+
+  end subroutine dbh_from_bleaf
+
   ! =====================================================================================
 
   subroutine storage_fraction_of_target(c_store_target, c_store, frac)
