@@ -1021,7 +1021,8 @@ contains
      end if
 
      ! Moss allocation is implemented only for the carbon-only PARTEH hypothesis
-     if ( any(prt_params%vascular(1:npft) == ifalse) ) then
+     if ( hlm_parteh_mode == prt_cnp_flex_allom_hyp .and. &
+          any(prt_params%vascular(1:npft) == ifalse) ) then
         call endrun(msg='Non-vascular (moss) PFTs require hlm_parteh_mode = prt_carbon_allom_hyp', &
              additional_msg=errMsg(sourcefile, __LINE__))
      end if
