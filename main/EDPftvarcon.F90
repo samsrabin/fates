@@ -1034,7 +1034,7 @@ contains
      ! store leaf carbon where the moss code does not look for it, is refused here.
      nleafage = size(prt_params%leaf_long,dim=2)
      do ipft = 1,npft
-        if ( .false. .and. prt_params%vascular(ipft) /= ifalse ) cycle
+        if ( prt_params%vascular(ipft) /= ifalse ) cycle
 
         if ( prt_params%allom_lmode(ipft) /= 2 ) then
            write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_allom_lmode = 2 (2par_pwr):'
