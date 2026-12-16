@@ -234,7 +234,7 @@ def derived_lmr_baserate(leaf_nc):
     FATES also multiplies leaf respiration by its leaf-nitrogen scaler,
     nscaler = exp(-kn * cumulative LAI), where cumulative LAI runs from the
     top of the patch's canopy to the middle of the leaf layer, so the
-    equality holds exactly only in the limit of no leaf above the layer;
+    equality holds exactly only in the limit of no leaf above the layer's middle;
     moss beneath other canopy layers, and deeper leaf layers, respire less
     than fm_resp. (The same scaler also lowers photosynthetic capacity with
     depth.)"""
