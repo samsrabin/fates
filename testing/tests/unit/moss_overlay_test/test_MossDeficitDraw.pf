@@ -77,6 +77,16 @@ module test_MossDeficitDraw
   real(r8), parameter :: deficit_fraction_exceeds = 2.0_r8
   real(r8), parameter :: surplus_fraction = 0.02_r8
 
+  ! Leaf of the moss cohort that enters phase 1 already below the moss leaf floor, as a
+  ! fraction of the floor, and the deficit handed to it [kgC]. Deliberately unphysical:
+  ! a cohort whose leaf is below the floor is culled as carbon-starved the day it gets
+  ! there, so none should reach phase 1. The case pins that the leaf draw never goes
+  ! negative, which would raise leaf to the floor out of a deficit, and that dbh is not
+  ! reset when nothing is drawn. dbh is left at dbh_moss, far off the identity for this
+  ! leaf, so that a reset would show.
+  real(r8), parameter :: below_floor_fraction = 0.5_r8
+  real(r8), parameter :: deficit_below_floor = 1.0e-6_r8
+
   ! Crown damage class and canopy trim of the damaged, trimmed moss cohort. Moss runs
   ! untrimmed and undamaged, and every other moss test here holds both at that identity;
   ! this pair moves both away from it, to different values, so that the dbh reset has to
@@ -347,6 +357,46 @@ contains
     call this%cohort%prt%CheckMassConservation(this%moss_pft, 0)
 
   end subroutine phase1_mossDeficitExceedsLeaf_stopsAtFloor
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine phase1_mossDeficitLeafBelowFloor_drawsNothing(this)
+    ! Phase 1 must draw nothing from a moss cohort's leaf that is already below the moss
+    ! leaf floor, leave its dbh alone, and send the whole deficit to storage.
+    !
+    ! Moss with leaf at half of moss_leaf_floor and dbh 2 cm, far above the identity's
+    ! dbh for that leaf, storage zero, carbon balance minus 1e-6 kgC. See
+    ! below_floor_fraction for why this unphysical state is set up. Leaf and dbh must
+    ! come out exactly as they went in, storage must hold minus the deficit, and the
+    ! balance must end at zero. The case where the floor binds part-way through the
+    ! draw is phase1_mossDeficitExceedsLeaf_stopsAtFloor.
+    class(TestMossDeficitDraw), intent(inout) :: this
+
+    real(r8) :: leaf_start ! leaf before the call [kgC]
+    real(r8) :: leaf_end   ! leaf after the call [kgC]
+    real(r8) :: store_end  ! storage after the call [kgC]
+    real(r8) :: expected   ! expected value of the quantity asserted next
+
+    leaf_start = below_floor_fraction*moss_leaf_floor
+    call MakeCohort(this, this%moss_pft, dbh_moss)
+    call SetMossPools(this, leaf_start, -deficit_below_floor)
+
+    call this%cohort%prt%DailyPRT(phase=1)
+
+    leaf_end = this%cohort%prt%GetState(leaf_organ, carbon12_element)
+    store_end = this%cohort%prt%GetState(store_organ, carbon12_element)
+
+    @assertEqual(leaf_start, leaf_end, message="leaf carbon")
+    @assertEqual(dbh_moss, this%cohort%dbh, message="dbh")
+    @assertEqual(-deficit_below_floor, store_end, tolerance=rel_tol*deficit_below_floor, message="storage holds the whole deficit")
+    @assertEqual(0.0_r8, this%cohort%npp_acc, tolerance=rel_tol*deficit_below_floor, message="carbon balance")
+
+    expected = leaf_start - deficit_below_floor
+    @assertEqual(expected, leaf_end + store_end + this%cohort%npp_acc, tolerance=rel_tol*deficit_below_floor, message="leaf + storage + balance")
+    call this%cohort%prt%CheckMassConservation(this%moss_pft, 0)
+
+  end subroutine phase1_mossDeficitLeafBelowFloor_drawsNothing
 
   ! ------------------------------------------------------------------------------------
 
