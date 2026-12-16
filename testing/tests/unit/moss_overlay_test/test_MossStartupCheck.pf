@@ -1,0 +1,235 @@
+module test_MossStartupCheck
+  !
+  ! DESCRIPTION:
+  !   Tests the startup checks EDPftvarcon::FatesCheckParams makes on a non-vascular
+  !   (moss) PFT. Moss dbh is set from leaf carbon by inverting the leaf allometry, so
+  !   the run must stop unless the moss column has leaf allometry mode 2 with exponent
+  !   1, a zero storage-priority fraction, a trim limit of 1 and an evergreen leaf
+  !   habit, and unless the parameter file has exactly one leaf age class. Each test
+  !   breaks one of these on the moss column alone and asserts the stop's exact
+  !   message. A mirror runs the check on the moss parameter file as committed, whose
+  !   vascular columns break every per-PFT condition, so it also shows that the checks
+  !   apply to non-vascular PFTs only.
+  !
+  !   Every test runs under the carbon-only PARTEH hypothesis with moss on, in the
+  !   cold-start, no-competition, fixed-biogeography configuration the moss parameter
+  !   file is set up for. The fixture restores prt_params, the trim limit and the
+  !   host-model switches before each test.
+  !
+  use FatesConstantsMod,      only : r8 => fates_r8
+  use FatesConstantsMod,      only : ifalse, itrue
+  use FatesConstantsMod,      only : ihard_season_decid
+  use FatesInterfaceTypesMod, only : hlm_parteh_mode
+  use FatesInterfaceTypesMod, only : hlm_use_moss
+  use FatesInterfaceTypesMod, only : hlm_use_sp
+  use FatesInterfaceTypesMod, only : hlm_use_nocomp
+  use FatesInterfaceTypesMod, only : hlm_use_fixed_biogeog
+  use FatesInterfaceTypesMod, only : hlm_use_inventory_init
+  use PRTGenericMod,          only : prt_carbon_allom_hyp
+  use PRTParametersMod,       only : prt_params
+  use EDPftvarcon,            only : EDPftvarcon_inst
+  use EDPftvarcon,            only : FatesCheckParams
+  use FatesUnitTestUtils,     only : endrun_msg
+  use MossOverlayFixtureMod,  only : InitMossOverlayGlobals
+  use funit
+
+  implicit none
+
+  @TestCase
+  type, extends(TestCase) :: TestMossStartupCheck
+     integer :: moss_pft ! index of the moss column
+   contains
+     procedure :: setUp
+  end type TestMossStartupCheck
+
+  ! Values that break one condition each, written over the moss column. Each is a value
+  ! a vascular column of the moss file carries, so it is one a parameter file can hold.
+  integer,  parameter :: lmode_bad = 5             ! fates_allom_lmode: the grass leaf allometry
+  real(r8), parameter :: d2bl2_bad = 1.7092_r8     ! fates_allom_d2bl2
+  real(r8), parameter :: store_priority_bad = 0.6_r8 ! fates_alloc_store_priority_frac
+  real(r8), parameter :: trim_limit_bad = 0.3_r8   ! fates_trim_limit
+
+  ! Number of leaf age classes in the leaf-age test: one more than moss allows
+  integer, parameter :: nleafage_bad = 2
+
+contains
+
+  subroutine setUp(this)
+    class(TestMossStartupCheck), intent(inout) :: this
+
+    call InitMossOverlayGlobals()
+
+    this%moss_pft = findloc(prt_params%vascular(:), ifalse, dim=1)
+
+    hlm_parteh_mode = prt_carbon_allom_hyp
+    hlm_use_moss = itrue
+    hlm_use_sp = ifalse
+    hlm_use_nocomp = itrue
+    hlm_use_fixed_biogeog = itrue
+    hlm_use_inventory_init = ifalse
+
+  end subroutine setUp
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine checkParams_mossFileAsCommitted_passes(this)
+    ! FatesCheckParams must not stop a run on the moss parameter file as committed,
+    ! although its vascular columns break every moss-only condition.
+    !
+    ! The preconditions check that some vascular column breaks each per-PFT condition
+    ! the other tests here break on the moss column, so this test fails if the checks
+    ! were applied to vascular PFTs as well. Every other test in this file differs from
+    ! this one by one value on the moss column (or the leaf age count).
+    class(TestMossStartupCheck), intent(inout) :: this
+
+    @assertTrue(any(prt_params%vascular(:) == itrue .and. prt_params%allom_lmode(:) /= 2), message="precondition: a vascular column has leaf mode other than 2")
+    @assertTrue(any(prt_params%vascular(:) == itrue .and. prt_params%allom_d2bl2(:) /= 1.0_r8), message="precondition: a vascular column has d2bl2 other than 1")
+    @assertTrue(any(prt_params%vascular(:) == itrue .and. prt_params%leaf_stor_priority(:) /= 0.0_r8), message="precondition: a vascular column has a nonzero store priority")
+    @assertTrue(any(prt_params%vascular(:) == itrue .and. EDPftvarcon_inst%trim_limit(:) /= 1.0_r8), message="precondition: a vascular column has a trim limit other than 1")
+    @assertTrue(any(prt_params%vascular(:) == itrue .and. prt_params%phen_leaf_habit(:) == ihard_season_decid), message="precondition: a vascular column is not evergreen")
+    @assertEqual(1, size(prt_params%leaf_long, dim=2), message="precondition: the file has one leaf age class")
+
+    call FatesCheckParams(is_master=.true.)
+
+    @assertFalse(anyExceptions(), message="FatesCheckParams stopped a run on the moss file as committed")
+
+  end subroutine checkParams_mossFileAsCommitted_passes
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine checkParams_mossOtherLeafMode_stops(this)
+    ! FatesCheckParams must stop a run whose moss PFT has a leaf allometry other than
+    ! the uncapped power law.
+    !
+    ! The moss column's fates_allom_lmode is 5, the grass allometry; nothing else
+    ! differs from checkParams_mossFileAsCommitted_passes.
+    class(TestMossStartupCheck), intent(inout) :: this
+
+    character(len=:), allocatable :: expected_msg ! message the stop must throw
+
+    prt_params%allom_lmode(this%moss_pft) = lmode_bad
+    expected_msg = endrun_msg('Non-vascular (moss) PFTs require fates_allom_lmode = 2')
+
+    call FatesCheckParams(is_master=.true.)
+
+    @assertExceptionRaised(expected_msg)
+
+  end subroutine checkParams_mossOtherLeafMode_stops
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine checkParams_mossNonlinearLeaf_stops(this)
+    ! FatesCheckParams must stop a run whose moss leaf allometry is not linear in dbh.
+    !
+    ! The moss column's fates_allom_d2bl2 is 1.7092; nothing else differs from
+    ! checkParams_mossFileAsCommitted_passes.
+    class(TestMossStartupCheck), intent(inout) :: this
+
+    character(len=:), allocatable :: expected_msg ! message the stop must throw
+
+    prt_params%allom_d2bl2(this%moss_pft) = d2bl2_bad
+    expected_msg = endrun_msg('Non-vascular (moss) PFTs require fates_allom_d2bl2 = 1')
+
+    call FatesCheckParams(is_master=.true.)
+
+    @assertExceptionRaised(expected_msg)
+
+  end subroutine checkParams_mossNonlinearLeaf_stops
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine checkParams_mossStorePriority_stops(this)
+    ! FatesCheckParams must stop a run whose moss PFT puts any of the day's carbon back
+    ! into turned-over leaf ahead of growth.
+    !
+    ! The moss column's fates_alloc_store_priority_frac is 0.6; nothing else differs
+    ! from checkParams_mossFileAsCommitted_passes.
+    class(TestMossStartupCheck), intent(inout) :: this
+
+    character(len=:), allocatable :: expected_msg ! message the stop must throw
+
+    prt_params%leaf_stor_priority(this%moss_pft) = store_priority_bad
+    expected_msg = endrun_msg('Non-vascular (moss) PFTs require fates_alloc_store_priority_frac = 0')
+
+    call FatesCheckParams(is_master=.true.)
+
+    @assertExceptionRaised(expected_msg)
+
+  end subroutine checkParams_mossStorePriority_stops
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine checkParams_mossTrimmable_stops(this)
+    ! FatesCheckParams must stop a run whose moss PFT may be trimmed below full canopy.
+    !
+    ! The moss column's fates_trim_limit is 0.3; nothing else differs from
+    ! checkParams_mossFileAsCommitted_passes.
+    class(TestMossStartupCheck), intent(inout) :: this
+
+    character(len=:), allocatable :: expected_msg ! message the stop must throw
+
+    EDPftvarcon_inst%trim_limit(this%moss_pft) = trim_limit_bad
+    expected_msg = endrun_msg('Non-vascular (moss) PFTs require fates_trim_limit = 1')
+
+    call FatesCheckParams(is_master=.true.)
+
+    @assertExceptionRaised(expected_msg)
+
+  end subroutine checkParams_mossTrimmable_stops
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine checkParams_mossDeciduous_stops(this)
+    ! FatesCheckParams must stop a run whose moss PFT is not evergreen.
+    !
+    ! The moss column's fates_phen_leaf_habit is season-deciduous; nothing else differs
+    ! from checkParams_mossFileAsCommitted_passes.
+    class(TestMossStartupCheck), intent(inout) :: this
+
+    character(len=:), allocatable :: expected_msg ! message the stop must throw
+
+    prt_params%phen_leaf_habit(this%moss_pft) = ihard_season_decid
+    expected_msg = endrun_msg('Non-vascular (moss) PFTs require an evergreen fates_phen_leaf_habit')
+
+    call FatesCheckParams(is_master=.true.)
+
+    @assertExceptionRaised(expected_msg)
+
+  end subroutine checkParams_mossDeciduous_stops
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine checkParams_mossSeveralLeafAges_stops(this)
+    ! FatesCheckParams must stop a run with a moss PFT when the parameter file has more
+    ! than one leaf age class.
+    !
+    ! The number of leaf age classes is the second dimension of prt_params%leaf_long,
+    ! which the check reads; here it is widened to two classes, each holding the file's
+    ! one leaf longevity, so no per-class value is new. Nothing else differs from
+    ! checkParams_mossFileAsCommitted_passes. The fixture restores leaf_long, with its
+    ! original shape, before the next test.
+    class(TestMossStartupCheck), intent(inout) :: this
+
+    character(len=:), allocatable :: expected_msg ! message the stop must throw
+    real(r8), allocatable :: leaf_long_file(:,:)   ! [1:numpft, 1:1] leaf longevity as read
+
+    leaf_long_file = prt_params%leaf_long
+    deallocate(prt_params%leaf_long)
+    allocate(prt_params%leaf_long(size(leaf_long_file, dim=1), nleafage_bad))
+    prt_params%leaf_long(:,:) = spread(leaf_long_file(:,1), dim=2, ncopies=nleafage_bad)
+    expected_msg = endrun_msg('Non-vascular (moss) PFTs require exactly one leaf age class')
+
+    call FatesCheckParams(is_master=.true.)
+
+    @assertExceptionRaised(expected_msg)
+
+  end subroutine checkParams_mossSeveralLeafAges_stops
+
+end module test_MossStartupCheck
