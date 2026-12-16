@@ -930,7 +930,7 @@ module PRTAllometricCarbonMod
                                    ( leaf_c_flux + fnrt_c_flux + sapw_c_flux + &
                                      store_c_flux + struct_c_flux + repro_c_flux )
 
-                  dbh            = c_pool(dbh_id)*(1.0_r8 + 1.0e-9_r8)
+                  dbh            = c_pool(dbh_id)
 
                   if( abs(carbon_balance)>calloc_abs_error ) then
                      write(fates_log(),*) 'carbon conservation error while integrating pools'
