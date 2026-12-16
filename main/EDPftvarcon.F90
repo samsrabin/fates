@@ -1088,7 +1088,7 @@ contains
         end if
      end do
 
-     if ( nleafage /= 1 ) then
+     if ( any(prt_params%vascular(1:npft) == ifalse) .and. nleafage /= 1 ) then
         write(fates_log(),*) 'Non-vascular (moss) PFTs require exactly one leaf age class:'
         write(fates_log(),*) 'the moss deficit draw takes carbon from the first leaf age class'
         write(fates_log(),*) 'only, which holds all of a moss cohort''s leaf only when it is the'
