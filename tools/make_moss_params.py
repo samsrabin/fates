@@ -154,7 +154,8 @@ MOSS_PFT_NAME = "non_vascular_phototroph"
 MOSS_FOOTPRINT_M2 = 0.005
 
 # Carbon density of the live moss mat [kgC m-3]: the value of Druel et
-# al. (2017), Eq. 7, which relates moss height to its carbon per area.
+# al. (2017) ρ (see their table 2); used in their Eq. 7, which relates
+# moss height to its carbon per area.
 MOSS_MAT_C_DENSITY = 5.0
 
 # Background leaf longevity [days]. Druel et al. (2017) use a 470-day
