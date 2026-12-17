@@ -164,6 +164,23 @@ MOSS_MAT_C_DENSITY = 5.0
 # gives under constant input, counting only the age-based loss, is about
 # 550 days at a long-term mean temperature of 20 degC. Used directly as a
 # FATES longevity, 470 days would lose leaf faster than ORCHIDEE does.
+#
+# The 550 days comes from a steady-state solution of ORCHIDEE's daily
+# leaf-age update for the NVP (stomate_npp.f90, stomate_vmax.f90, and
+# stomate_turnover.f90), with a one-day step:
+# - New leaf carbon enters age class 1 at age 0. Every class ages one
+#   day, then mass moves from each class to the next older one at
+#   1/117.5 per day (470 / 4); class 4 has no outflow.
+# - Each class then loses min(0.99, a**4 / A**5) of its mass per day,
+#   where a is its mass-weighted mean age, but nothing while a <= A / 2.
+#   The critical age A is 470 - 10 * (T_long - 20) days, clamped to
+#   [352.5, 705], with T_long a 3-year mean 2 m air temperature [degC].
+# - With a constant daily input F, the steady-state total leaf mass M
+#   gives a mean residence M / F of 550.6 days at T_long = 20 degC
+#   (A = 470), rounded here to 550; the same calculation gives 752.0
+#   days at 0 degC and 791.7 days at -3.5 degC or colder (A = 705). The
+#   closed-form solution was checked by iterating the full daily update
+#   to equilibrium.
 MOSS_LEAF_LONGEVITY_DAYS = 550
 
 # Druel's leaf maintenance respiration at 0 degC [gC gC-1 d-1]: 0.0026,
