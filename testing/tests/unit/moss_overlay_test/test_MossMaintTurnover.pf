@@ -369,6 +369,7 @@ contains
     ! of yesterday's 3.5e-6 kgC/plant/day. The carbon-stress fraction is 0.01 and
     ! yesterday's LAI of 2.2 would give about 0.025, so the loss computed from either
     ! shows, as does one computed from the leaf after turnover.
+    ! The mirror with LAI below the limit is mossMaintTurnover_laiBelowLimit_recordsNoShadeLoss.
     class(TestMossMaintTurnover), intent(inout) :: this
 
     real(r8) :: expected ! expected self-shading leaf loss [kgC/plant/day]
@@ -384,10 +385,11 @@ contains
 
   @Test
   subroutine mossMaintTurnover_laiAboveLimit_recordsTreelai(this)
-    ! Moss maintenance turnover must record the cohort's treelai as the LAI its
+    ! Moss maintenance turnover with LAI above the self-shading limit must record the cohort's treelai as the LAI its
     ! self-shading loss read.
     !
     ! treelai 3.0 must replace yesterday's 2.2 exactly.
+    ! The mirror with LAI below the limit is mossMaintTurnover_laiBelowLimit_recordsTreelai.
     class(TestMossMaintTurnover), intent(inout) :: this
 
     call RunMossMaintTurnover(this, npp_negative)
@@ -444,6 +446,7 @@ contains
     ! loss would leave the self-shading loss of about 2.7e-5 in it, taking out only the
     ! self-shading loss would leave the 4e-6 carbon-stress loss, and leaving in the 3e-6
     ! kgC of leaf turnover recorded before the call would add that.
+    ! The mirror in the top canopy layer and out of drought is mossMaintTurnover_canopyNoDroughtStressShade_longevityLossOnly.
     class(TestMossMaintTurnover), intent(inout) :: this
 
     real(r8) :: expected ! expected longevity leaf loss [kgC/plant/day]
