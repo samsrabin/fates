@@ -176,7 +176,7 @@ contains
     ! read is saved because treelai is recomputed before history is written.
     moss_selfshade_rate = MossSelfShadingTurnoverRate(currentCohort%treelai, &
          selfshade_lai_lim, selfshade_coef)
-    extra_leaf_turnover = moss_stress_rate + moss_selfshade_rate
+    extra_leaf_turnover = moss_selfshade_rate
 
     moss_leaf_c = currentCohort%prt%GetState(leaf_organ, carbon12_element)
     currentCohort%moss_stress_turnover = moss_stress_rate * moss_leaf_c
