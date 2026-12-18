@@ -632,6 +632,7 @@ contains
     ! removed.
     ! The twin with no leaf at all is mossMaintTurnover_leafAtZero_recordsNoLoss; the two
     ! differ only in the leaf.
+    ! The twin with leaf below the floor is mossMaintTurnover_leafBelowFloor_recordsNoLoss.
     class(TestMossMaintTurnover), intent(inout) :: this
 
     call RunMossMaintTurnover(this, npp_negative, treelai=treelai_test, leaf=moss_leaf_floor)
@@ -641,6 +642,38 @@ contains
     @assertEqual(0.0_r8, this%cohort%moss_longevity_turnover, message="longevity leaf loss")
 
   end subroutine mossMaintTurnover_leafAtFloor_recordsNoLoss
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine mossMaintTurnover_leafBelowFloor_recordsNoLoss(this)
+    ! Moss maintenance turnover of a cohort whose leaf is already below the moss leaf
+    ! floor removes no leaf, so it must record no leaf loss to longevity, carbon stress,
+    ! or self-shading.
+    !
+    ! Leaf enters at half of moss_leaf_floor, in the understory and in drought at treelai
+    ! 3.0, where all three fractions are non-zero. Each loss must be exactly 0 in place
+    ! of yesterday's value. Here the leaf left above the floor is negative, so a share
+    ! of the leaf removed taken from it rather than from what was actually removed would
+    ! charge each cause a negative loss.
+    ! The twin with leaf at the floor is mossMaintTurnover_leafAtFloor_recordsNoLoss; the
+    ! two differ only in the leaf.
+    class(TestMossMaintTurnover), intent(inout) :: this
+
+    ! The cohort's leaf carbon [kgC/plant]. Deliberately a state the model does not reach
+    ! at the parameters in force: turnover never takes leaf below the floor, and a moss
+    ! cohort with this little leaf is terminated at the end of the day. Leaf removed
+    ! earlier on the same day, by grazing, could still bring a cohort here, and the
+    ! routine must not then record a loss it did not make.
+    real(r8), parameter :: leaf_below_floor = 0.5_r8*moss_leaf_floor
+
+    call RunMossMaintTurnover(this, npp_negative, treelai=treelai_test, leaf=leaf_below_floor)
+
+    @assertEqual(0.0_r8, this%cohort%moss_stress_turnover, message="carbon-stress leaf loss")
+    @assertEqual(0.0_r8, this%cohort%moss_selfshade_turnover, message="self-shading leaf loss")
+    @assertEqual(0.0_r8, this%cohort%moss_longevity_turnover, message="longevity leaf loss")
+
+  end subroutine mossMaintTurnover_leafBelowFloor_recordsNoLoss
 
   ! ------------------------------------------------------------------------------------
 
