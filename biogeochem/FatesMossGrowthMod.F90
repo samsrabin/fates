@@ -191,7 +191,7 @@ contains
     ! part is what remains after the extra fraction is taken out. That can come
     ! out below zero by rounding where longevity removes nothing, or where the
     ! leaf floor cut the day's loss short.
-    currentCohort%moss_longevity_turnover = ( &
+    currentCohort%moss_longevity_turnover = max(0._r8, &
          currentCohort%prt%GetTurnover(leaf_organ, carbon12_element) - leaf_turnover_c0 - &
          extra_leaf_turnover * moss_leaf_c)
 
