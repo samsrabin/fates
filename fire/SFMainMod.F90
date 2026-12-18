@@ -632,7 +632,7 @@ contains
               currentCohort%fire_mort = TotalFireMortality(currentCohort%crownfire_mort, &
                 currentCohort%cambial_mort)
               
-            else if (prt_params%vascular(currentCohort%pft) == ifalse) then
+            else
 
               ! Moss: a moss plant is a piece of the live-moss fuel bed, so the fire kills
               ! the plants it consumes rather than singeing every plant. The fraction of
