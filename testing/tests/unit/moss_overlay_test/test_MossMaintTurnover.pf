@@ -103,6 +103,9 @@ module test_MossMaintTurnover
   ! is zero until maintenance turnover runs; it makes the longevity diagnostic's
   ! subtraction of the turnover recorded before the call visible. Nothing the tests
   ! assert reads it except through that subtraction and the leaf turnover slot.
+  ! It is also why these tests do not call CheckMassConservation: the preload has no
+  ! matching change in leaf, so the check would abort. Leaf conservation is pinned
+  ! directly instead, by mossMaintTurnover_stressAndShade_removesAllFractions.
   real(r8), parameter :: leaf_turnover_before = 3.0e-6_r8
 
   ! The cohort's diagnostics as yesterday left them. Each differs from the value the
@@ -270,7 +273,7 @@ contains
   ! ------------------------------------------------------------------------------------
 
   @Test
-  subroutine mossMaintTurnover_stressDay_stressDaysAdvance(this)
+  subroutine mossMaintTurnover_negativeNpp_stressDaysAdvance(this)
     ! Moss maintenance turnover on a day of negative NPP must add the day to the
     ! cohort's count of consecutive stress days.
     !
@@ -285,7 +288,7 @@ contains
     expected = d_cum_start + 1.0_r8
     @assertEqual(expected, this%cohort%d_cum, message="stress-day count")
 
-  end subroutine mossMaintTurnover_stressDay_stressDaysAdvance
+  end subroutine mossMaintTurnover_negativeNpp_stressDaysAdvance
 
   ! ------------------------------------------------------------------------------------
 
@@ -296,7 +299,7 @@ contains
     !
     ! From 19 stress days, NPP of 2e-6 kgC/plant/day must leave the count at exactly 0,
     ! and the carbon-stress leaf loss at exactly 0 in place of yesterday's 2.5e-6
-    ! kgC/plant/day. The setup is that of mossMaintTurnover_stressDay_stressDaysAdvance
+    ! kgC/plant/day. The setup is that of mossMaintTurnover_negativeNpp_stressDaysAdvance
     ! with the sign of NPP reversed, so together they pin that the routine reads the
     ! cohort's NPP.
     class(TestMossMaintTurnover), intent(inout) :: this
@@ -311,7 +314,7 @@ contains
   ! ------------------------------------------------------------------------------------
 
   @Test
-  subroutine mossMaintTurnover_stressDay_recordsStressLoss(this)
+  subroutine mossMaintTurnover_negativeNpp_recordsStressLoss(this)
     ! Moss maintenance turnover on a stress day must record the carbon-stress fraction
     ! of the leaf the cohort held before turnover as its carbon-stress leaf loss.
     !
@@ -326,7 +329,7 @@ contains
     expected = StressFraction()*leaf_moss
     @assertEqual(expected, this%cohort%moss_stress_turnover, tolerance=rel_tol*expected, message="carbon-stress leaf loss")
 
-  end subroutine mossMaintTurnover_stressDay_recordsStressLoss
+  end subroutine mossMaintTurnover_negativeNpp_recordsStressLoss
 
   ! ------------------------------------------------------------------------------------
 
@@ -370,7 +373,7 @@ contains
   ! ------------------------------------------------------------------------------------
 
   @Test
-  subroutine mossMaintTurnover_stressAndShade_longevityLossOnly(this)
+  subroutine mossMaintTurnover_ustoryDroughtStressShade_longevityLossOnly(this)
     ! Moss maintenance turnover on a stress day with LAI above the self-shading limit
     ! must record only the leaf longevity fraction of the leaf as its longevity leaf
     ! loss, excluding both extra losses and any leaf turnover recorded before the call.
@@ -389,6 +392,6 @@ contains
     expected = LongevityFraction()*leaf_moss
     @assertEqual(expected, this%cohort%moss_longevity_turnover, tolerance=rel_tol*leaf_moss, message="longevity leaf loss")
 
-  end subroutine mossMaintTurnover_stressAndShade_longevityLossOnly
+  end subroutine mossMaintTurnover_ustoryDroughtStressShade_longevityLossOnly
 
 end module test_MossMaintTurnover
