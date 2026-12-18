@@ -503,7 +503,7 @@ module FatesFuelMod
           ! Live moss gets its own limit instead, which defaults to 1.0, at
           ! which this min is a no-op; the knob exists so that the cap can be tightened
           ! during tuning without a code change. Note the capped value is still scaled by
-          ! (1 - SF_val_miner_total) below, exactly as grass's cap is, so even uncapped a fire never consumes a whole moss mat, and a cap dialed in
+          ! (1 - SF_val_miner_total) below, exactly as grass's cap is, so, with a positive SF_val_miner_total, even uncapped a fire never consumes a whole moss mat, and a cap dialed in
           ! during tuning is not the fraction that finally reaches moss fire mortality (fire_mort, set in CalculatePostFireMortality).
           this%frac_burnt(i) = min(hlm_moss_max_burn_frac, this%frac_burnt(i))
         end if

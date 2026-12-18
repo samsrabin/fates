@@ -1710,11 +1710,11 @@ contains
   function SurvivorLeafBurnFrac(pft, fraction_crown_burned, frac_burnt) result(leaf_burn_frac)
     !
     ! !DESCRIPTION:
-    !  Fraction of a fire survivor's leaf mass that the fire burns off. Woody plants lose
+    !  Fraction of a fire survivor's leaf mass that the fire burns off; for a non-woody PFT the caller applies it to sapwood and structure as well as leaf. Woody plants lose
     !  the fraction of their crown that burned, and other vascular plants the burnt
     !  fraction of the live-grass fuel class. Moss survivors lose none: fire kills the moss
     !  plants it consumes outright (CalculatePostFireMortality in SFMainMod), and the dead
-    !  plants' leaf burns in fire_litter_fluxes, so the plants it spares are unburnt.
+    !  plants' aboveground and reproductive mass burns in fire_litter_fluxes, so the plants it spares are unburnt.
     !
     ! !ARGUMENTS:
     integer,  intent(in) :: pft                   ! the cohort's PFT index

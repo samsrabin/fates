@@ -638,7 +638,7 @@ contains
               ! the plants it consumes rather than singeing every plant. The fraction of
               ! the cohort's plants killed is the fraction of the live-moss fuel class
               ! burnt, and a killed plant's whole crown burns, so fire_litter_fluxes sends
-              ! all of its leaf and reproductive mass to the atmosphere rather than to
+              ! all of its aboveground mass (leaf, sapwood, and structure) and its reproductive mass to the atmosphere rather than to
               ! litter. Survivors lose nothing to the fire (see SurvivorLeafBurnFrac). No
               ! PFT can be both non-vascular and woody, so moss never reaches the woody
               ! branch above.
