@@ -5,9 +5,15 @@ module FatesMossGrowthMod
   ! of consecutive stress days a moss cohort carries, the daily leaf turnover
   ! rate that count implies, and the count a fused cohort inherits. Also the
   ! daily leaf turnover rate from self-shading when a moss mat's LAI is high.
+  ! A cohort-level subroutine applies both rates in a moss cohort's daily
+  ! maintenance turnover and records the leaf each one removes.
   ! ============================================================================
 
   use FatesConstantsMod, only : r8 => fates_r8
+  use FatesCohortMod,    only : fates_cohort_type
+  use PRTGenericMod,     only : leaf_organ
+  use PRTGenericMod,     only : carbon12_element
+  use PRTLossFluxesMod,  only : PRTMaintTurnover
 
   implicit none
   private
@@ -16,6 +22,7 @@ module FatesMossGrowthMod
   public :: MossStressTurnoverRate
   public :: MossFusedDcum
   public :: MossSelfShadingTurnoverRate
+  public :: MossMaintTurnover
 
 contains
 
@@ -125,5 +132,69 @@ contains
     end if
 
   end function MossSelfShadingTurnoverRate
+
+  ! ============================================================================
+
+  subroutine MossMaintTurnover(currentCohort, is_drought, stress_onset_days, &
+       stress_peak_days, stress_end_days, stress_turnover_max, selfshade_lai_lim, &
+       selfshade_coef)
+    !
+    ! DESCRIPTION:
+    ! Daily maintenance turnover of a moss cohort: leaf longevity, plus leaf lost
+    ! to carbon stress and to self-shading. Advances the cohort's stress-day
+    ! count and records the day's leaf loss to each of the three causes. Called
+    ! once a day, after the day's NPP is known and after grazing.
+    !
+    ! ARGUMENTS:
+    type(fates_cohort_type), intent(inout) :: currentCohort ! moss cohort
+    logical,  intent(in) :: is_drought          ! is the cohort's site in a drought state?
+    real(r8), intent(in) :: stress_onset_days   ! stress days before any loss begins [days]
+    real(r8), intent(in) :: stress_peak_days    ! stress days at which the loss rate peaks [days]
+    real(r8), intent(in) :: stress_end_days     ! stress days after which the loss stops [days]
+    real(r8), intent(in) :: stress_turnover_max ! peak stress loss rate [1/day]
+    real(r8), intent(in) :: selfshade_lai_lim   ! LAI above which self-shading loss begins [m2 leaf/m2 crown]
+    real(r8), intent(in) :: selfshade_coef      ! exponential coefficient of the self-shading loss [m2 crown/m2 leaf]
+    !
+    ! LOCAL VARIABLES:
+    real(r8) :: extra_leaf_turnover   ! moss daily leaf loss on top of leaf longevity [1/day]
+    real(r8) :: moss_stress_rate      ! moss daily leaf loss to carbon stress [1/day]
+    real(r8) :: moss_selfshade_rate   ! moss daily leaf loss to self-shading [1/day]
+    real(r8) :: moss_leaf_c           ! moss leaf carbon entering turnover [kgC/plant]
+    real(r8) :: leaf_turnover_c0      ! leaf turnover recorded before today's maintenance turnover [kgC/plant]
+
+    ! Moss loses extra leaf once its NPP has been at or below zero for long
+    ! enough. Today's NPP is known by now and counts toward the run, and the
+    ! leaf the loss acts on is the leaf after grazing.
+    currentCohort%d_cum = MossStressDays(currentCohort%d_cum, currentCohort%npp_acc)
+    moss_stress_rate = MossStressTurnoverRate(currentCohort%d_cum, &
+         stress_onset_days, stress_peak_days, &
+         stress_end_days, stress_turnover_max)
+
+    ! It also loses leaf to self-shading once its LAI per crown area exceeds a
+    ! limit. treelai still holds the value canopy summarization set at the end
+    ! of yesterday, and this loss too acts on the leaf after grazing. The LAI
+    ! read is saved because treelai is recomputed before history is written.
+    moss_selfshade_rate = MossSelfShadingTurnoverRate(currentCohort%treelai, &
+         selfshade_lai_lim, selfshade_coef)
+    extra_leaf_turnover = moss_stress_rate + moss_selfshade_rate
+
+    moss_leaf_c = currentCohort%prt%GetState(leaf_organ, carbon12_element)
+    currentCohort%moss_stress_turnover = moss_stress_rate * moss_leaf_c
+    currentCohort%moss_selfshade_turnover = moss_selfshade_rate * moss_leaf_c
+    currentCohort%moss_selfshade_lai = currentCohort%treelai
+    leaf_turnover_c0 = currentCohort%prt%GetTurnover(leaf_organ, carbon12_element)
+
+    call PRTMaintTurnover(currentCohort%prt,currentCohort%pft, currentCohort%canopy_layer,is_drought, &
+         extra_leaf_turnover=extra_leaf_turnover)
+
+    ! The leaf turnover slot holds every leaf loss together, so the longevity
+    ! part is what remains after the extra fraction is taken out. That can come
+    ! out below zero by rounding where longevity removes nothing, or where the
+    ! leaf floor cut the day's loss short.
+    currentCohort%moss_longevity_turnover = max(0._r8, &
+         currentCohort%prt%GetTurnover(leaf_organ, carbon12_element) - leaf_turnover_c0 - &
+         extra_leaf_turnover * moss_leaf_c)
+
+  end subroutine MossMaintTurnover
 
 end module FatesMossGrowthMod
