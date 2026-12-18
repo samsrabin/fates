@@ -780,8 +780,6 @@ contains
       ! applies where the longevity in use (e.g., the understory one) is zero.
       if (present(extra_leaf_turnover)) then
          base_turnover(leaf_organ) = base_turnover(leaf_organ) + extra_leaf_turnover
-      else
-         base_turnover(leaf_organ) = base_turnover(leaf_organ) + 0.01_r8
       end if
       
       base_turnover(repro_organ)  = 0.0_r8
