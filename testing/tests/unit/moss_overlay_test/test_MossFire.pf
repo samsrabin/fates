@@ -262,7 +262,8 @@ contains
     ! The same burning patch as postFireMortality_mossInBurningPatch_diesAsLiveMossBurnt,
     ! which pins the moss cohort; this pins the grass cohort, which carries a stale fire
     ! mortality of 0.85 into the call, so the 0 expected must be written by the call. A
-    ! moss rule applied to every non-woody PFT would give it the live-moss 0.3.
+    ! moss rule applied to every non-woody PFT would give it the live-moss 0.3. Its crown
+    ! fraction burned is pinned in postFireMortality_grassInBurningPatch_noCrownBurned.
     class(TestMossFire), intent(inout) :: this
 
     type(fates_cohort_type), pointer :: grass ! the grass cohort
@@ -274,6 +275,31 @@ contains
     @assertEqual(0.0_r8, grass%fire_mort, message="grass fire mortality")
 
   end subroutine postFireMortality_grassInBurningPatch_noFireMortality
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine postFireMortality_grassInBurningPatch_noCrownBurned(this)
+    ! CalculatePostFireMortality must leave a grass cohort with no crown burned, even in
+    ! a burning patch where moss beside it has its whole crown burned.
+    !
+    ! The same burning patch as postFireMortality_grassInBurningPatch_noFireMortality,
+    ! which pins the grass cohort's fire mortality; this pins its crown fraction burned,
+    ! which it carries into the call as a stale 0.55, so the 0 expected must be written
+    ! by the call. A moss rule marking every non-woody PFT's whole crown burned would give
+    ! it 1. Kept apart from the fire-mortality test so that a wrong mortality cannot stop
+    ! this assertion from running.
+    class(TestMossFire), intent(inout) :: this
+
+    type(fates_cohort_type), pointer :: grass ! the grass cohort
+
+    call BurnMossAndGrassPatch(this)
+    grass => CohortOfPft(this, this%grass_pft)
+    @assertTrue(associated(grass), message="precondition: patch holds the grass cohort")
+
+    @assertEqual(0.0_r8, grass%fraction_crown_burned, message="grass crown fraction burned")
+
+  end subroutine postFireMortality_grassInBurningPatch_noCrownBurned
 
   ! ------------------------------------------------------------------------------------
 
