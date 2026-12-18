@@ -1691,7 +1691,7 @@ contains
     ! not be contiguous in it.
     currentCohort => currentPatch%tallest
     do while (associated(currentCohort))
-       if (currentCohort%canopy_layer .eq. layer_index) then
+       if (currentCohort%canopy_layer .ne. layer_index) then
           dbh = currentCohort%dbh
           call carea_allom(dbh,currentCohort%n,site_spread, &
                currentCohort%pft,currentCohort%crowndamage,c_area)
