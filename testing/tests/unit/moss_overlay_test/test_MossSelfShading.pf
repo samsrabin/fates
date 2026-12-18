@@ -9,7 +9,7 @@ module test_MossSelfShading
   !   LAI that loss was computed from.
   !
   !   The rate is tested with a limit and a coefficient that are not the model defaults
-  !   and that differ from each other and from every LAI the tests pass, so that a
+  !   and that differ from each other and from the LAI of the case well above the limit, so that a
   !   function reading its arguments in the wrong order would show.
   !
   use FatesConstantsMod,      only : r8 => fates_r8
