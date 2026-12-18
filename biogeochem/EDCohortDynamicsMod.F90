@@ -67,6 +67,7 @@ Module EDCohortDynamicsMod
   use FatesAllometryMod  , only : carea_allom
   use FatesAllometryMod  , only : bstore_allom
   use FatesAllometryMod  , only : ForceDBH
+  use FatesAllometryMod  , only : dbh_from_bleaf
   use FatesAllometryMod    , only : set_root_fraction
   use PRTGenericMod,          only : prt_carbon_allom_hyp
   use PRTGenericMod,          only : prt_cnp_flex_allom_hyp
@@ -1248,6 +1249,8 @@ contains
     ! If the current diameter of a plant is somehow less than what is allometrically
     ! consistent with stuctural biomass (or, in the case of grasses, leaf biomass)
     ! then correct (increase) the dbh to match that.
+    ! Non-vascular plants (mosses) are the exception: their dbh is set from leaf
+    ! biomass whenever the two disagree, in either direction.
     ! -----------------------------------------------------------------------------------
     
     ! argument
@@ -1326,7 +1329,31 @@ contains
        ! Target leaf biomass according to allometry, trimming and phenology
        call bleaf(dbh,ipft,icrowndamage, canopy_trim, elongf_leaf, target_leaf_c)
 
-       if( ( leaf_c - target_leaf_c ) > calloc_abs_error ) then
+       if( prt_params%vascular(ipft) == ifalse ) then
+
+          ! Moss dbh is mat height, and moss leaf biomass is that of a mat of that
+          ! height, so dbh follows leaf down as well as up. Stepping down here, after
+          ! the day's leaf turnover and before allocation, lowers the mat on the day leaf
+          ! is lost, and leaves allocation no deficit to refill, so the day's growth is
+          ! split between leaf and reproduction from wherever the loss left the mat.
+          ! The exact inverse of bleaf is used rather than ForceDBH, which only moves dbh
+          ! up and stops searching with the target up to calloc_abs_error below leaf; it
+          ! takes the same leaf elongation factor bleaf was given above, so that leaf
+          ! equals its target afterward.
+          ! This placement requires fates_alloc_store_priority_frac = 0 for moss (which
+          ! the parameter checks enforce): above 0, allocation would put back some of
+          ! the day's leaf turnover after this step, leaving leaf above its target, so
+          ! the day's growth would skip leaf and go to reproduction.
+          if( abs( leaf_c - target_leaf_c ) > calloc_abs_error ) then
+             call dbh_from_bleaf(leaf_c, ipft, icrowndamage, canopy_trim, elongf_leaf, dbh)
+             call h_allom(dbh, ipft, height_out)
+             delta_dbh = dbh - currentCohort%dbh
+             delta_height = height_out - currentCohort%height
+             currentCohort%dbh = dbh
+             currentCohort%height = height_out
+          end if
+
+       else if( ( leaf_c - target_leaf_c ) > calloc_abs_error ) then
           call ForceDBH( ipft, icrowndamage, canopy_trim, elongf_leaf, elongf_stem, &
                dbh, height_out, bl=leaf_c )
           delta_dbh = dbh - currentCohort%dbh
