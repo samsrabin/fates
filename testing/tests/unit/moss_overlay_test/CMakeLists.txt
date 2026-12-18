@@ -11,7 +11,8 @@ set(pfunit_sources
   test_MossStressTurnover.pf
   test_MossSelfShading.pf
   test_MossMaintTurnover.pf
-  test_MossRecruitCap.pf)
+  test_MossRecruitCap.pf
+  test_MossFire.pf)
 
 # Every suite above initializes FATES globals through this one module; see its header.
 add_pfunit_ctest(MossOverlay
