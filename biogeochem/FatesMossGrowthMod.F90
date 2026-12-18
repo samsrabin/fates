@@ -180,7 +180,7 @@ contains
 
     moss_leaf_c = currentCohort%prt%GetState(leaf_organ, carbon12_element)
     currentCohort%moss_stress_turnover = moss_stress_rate * moss_leaf_c
-    currentCohort%moss_selfshade_turnover = moss_stress_rate * moss_leaf_c
+    currentCohort%moss_selfshade_turnover = moss_selfshade_rate * moss_leaf_c
     currentCohort%moss_selfshade_lai = currentCohort%treelai
     leaf_turnover_c0 = currentCohort%prt%GetTurnover(leaf_organ, carbon12_element)
 
