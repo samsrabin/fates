@@ -82,6 +82,10 @@ module test_MossStressTurnover
   real(r8), parameter :: leaf_long_canopy_test = 1.25_r8
   real(r8), parameter :: leaf_long_ustory_test = 4.0_r8
 
+  ! Canopy layer of the understory case: any layer below the top reads the understory
+  ! leaf longevity
+  integer, parameter :: understory_layer = 2
+
   ! Days per year, for the expected longevity fraction 1/(leaf_long*days_per_year)
   real(r8), parameter :: days_per_year = 365.0_r8
 
@@ -563,6 +567,46 @@ contains
     call this%cohort%prt%CheckMassConservation(this%moss_pft, 0)
 
   end subroutine maintTurnover_leafBelowFloor_removesNothing
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine maintTurnover_zeroUnderstoryLongevity_extraStillApplies(this)
+    ! Maintenance turnover given an extra leaf fraction must remove that fraction of an
+    ! understory moss cohort's leaf even when the understory leaf longevity is zero,
+    ! which turns longevity turnover off.
+    !
+    ! Moss in the second canopy layer with leaf 4e-4 kgC, understory leaf longevity set
+    ! to 0 for the moss column in this test only, no drought, extra fraction 0.01/day.
+    ! A zero longevity gives no longevity turnover, so leaf must fall by exactly 0.01 of
+    ! itself, the leaf turnover slot must hold the same mass, and PARTEH's mass check
+    ! must pass. The cohort is built in the top layer and then moved to the second, since
+    ! turnover reads only the layer it is passed. The top-canopy case, with longevity
+    ! turnover on, is maintTurnover_extraLeafTurnover_addsToLongevity.
+    class(TestMossStressTurnover), intent(inout) :: this
+
+    real(r8) :: removed       ! expected leaf removed [kgC]
+    real(r8) :: expected      ! expected value of the quantity asserted next
+    real(r8) :: leaf_end      ! leaf after the call [kgC]
+    real(r8) :: leaf_turnover ! leaf turnover the call recorded [kgC]
+
+    prt_params%leaf_long_ustory(this%moss_pft, :) = 0.0_r8
+
+    call MakeMossWithPools(this, leaf_moss)
+    this%cohort%canopy_layer = understory_layer
+
+    call PRTMaintTurnover(this%cohort%prt, this%moss_pft, this%cohort%canopy_layer, .false., &
+         extra_leaf_turnover=extra_fraction)
+
+    leaf_end = this%cohort%prt%GetState(leaf_organ, carbon12_element)
+    leaf_turnover = this%cohort%prt%GetTurnover(leaf_organ, carbon12_element)
+    removed = extra_fraction*leaf_moss
+    expected = leaf_moss - removed
+    @assertEqual(expected, leaf_end, tolerance=rel_tol*leaf_moss, message="leaf")
+    @assertEqual(removed, leaf_turnover, tolerance=rel_tol*leaf_moss, message="leaf turnover")
+    call this%cohort%prt%CheckMassConservation(this%moss_pft, 0)
+
+  end subroutine maintTurnover_zeroUnderstoryLongevity_extraStillApplies
 
   ! ------------------------------------------------------------------------------------
 
