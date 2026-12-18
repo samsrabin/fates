@@ -26,6 +26,7 @@ module test_MossDbhCorrection
   use FatesCohortMod,         only : fates_cohort_type
   use FatesFactoryMod,        only : CohortFactory
   use FatesAllometryMod,      only : bleaf
+  use FatesAllometryMod,      only : h_allom
   use EDCohortDynamicsMod,    only : EvaluateAndCorrectDBH
   use PRTLossFluxesMod,       only : PRTMaintTurnover
   use FatesInterfaceTypesMod, only : hlm_use_planthydro
@@ -397,7 +398,8 @@ contains
     ! leaf allometry is set to the invertible mode in setUp (see lmode_invertible), so
     ! that being vascular is the only thing that can keep this cohort from stepping
     ! down. dbh and height must come out exactly as they went in, and delta_dbh and
-    ! delta_height must be exactly zero.
+    ! delta_height must be exactly zero. The upward twin is
+    ! correctDbh_grassLeafAboveTarget_stepsUp.
     class(TestMossDbhCorrection), intent(inout) :: this
 
     real(r8) :: leaf_target   ! leaf target at dbh_start [kgC]
@@ -421,6 +423,56 @@ contains
     @assertEqual(0.0_r8, delta_height, message="delta_height")
 
   end subroutine correctDbh_grassLeafBelowTarget_unchanged
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine correctDbh_grassLeafAboveTarget_stepsUp(this)
+    ! EvaluateAndCorrectDBH must still move a grass cohort's dbh up, to within the
+    ! allocation tolerance of its leaf, when the leaf is above the target for its dbh.
+    !
+    ! Grass at dbh 3 cm with leaf at 130% of the target there; the grass column's leaf
+    ! allometry is the invertible mode set in setUp, with the file's grass exponent,
+    ! which is not one. Grass steps up by an iterative search that stops once the leaf
+    ! target is within calloc_abs_error of leaf, so dbh is not checked against an exact
+    ! value: it must have risen, the leaf target at the new dbh must be within
+    ! calloc_abs_error of leaf, height must be the height allometry's value at the new
+    ! dbh, and delta_dbh and delta_height must be the changes in each. The downward twin
+    ! is correctDbh_grassLeafBelowTarget_unchanged; the moss counterpart is
+    ! correctDbh_mossLeafAboveTarget_stepsUpExactly.
+    class(TestMossDbhCorrection), intent(inout) :: this
+
+    real(r8) :: leaf_target   ! leaf target at dbh_start [kgC]
+    real(r8) :: leaf          ! leaf the cohort carries [kgC]
+    real(r8) :: height_start  ! height before the call [m]
+    real(r8) :: delta_dbh     ! change in dbh the routine reports [cm]
+    real(r8) :: delta_height  ! change in height the routine reports [m]
+    real(r8) :: expected      ! expected value of the quantity asserted next
+
+    call MakeCohort(this, this%grass_pft, dbh_start)
+    call bleaf(dbh_start, this%grass_pft, undamaged, trim_full, elongf_full, leaf_target)
+    leaf = leaf_fraction_above*leaf_target
+    call SetState(this%cohort%prt, leaf_organ, carbon12_element, leaf)
+    call this%cohort%prt%ZeroRates()
+    height_start = this%cohort%height
+
+    call EvaluateAndCorrectDBH(this%cohort, delta_dbh, delta_height)
+
+    @assertGreaterThan(this%cohort%dbh, dbh_start, message="dbh rose")
+
+    call bleaf(this%cohort%dbh, this%grass_pft, undamaged, trim_full, elongf_full, expected)
+    @assertEqual(expected, leaf, tolerance=calloc_abs_error, message="leaf target at the new dbh against leaf")
+
+    call h_allom(this%cohort%dbh, this%grass_pft, expected)
+    @assertEqual(expected, this%cohort%height, message="height against the height allometry at the new dbh")
+
+    expected = this%cohort%dbh - dbh_start
+    @assertEqual(expected, delta_dbh, message="delta_dbh")
+
+    expected = this%cohort%height - height_start
+    @assertEqual(expected, delta_height, message="delta_height")
+
+  end subroutine correctDbh_grassLeafAboveTarget_stepsUp
 
   ! ------------------------------------------------------------------------------------
 
