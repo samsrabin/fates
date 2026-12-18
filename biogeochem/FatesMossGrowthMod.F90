@@ -34,7 +34,7 @@ contains
     ! Any positive NPP ends the run. NPP of exactly zero counts as a stress day: moss
     ! under snow has NPP of exactly zero, and a long snow season is the stress the count
     ! exists to measure.
-    d_cum_new = 0._r8
+    d_cum_new = d_cum
     if (npp <= 0._r8) then
        d_cum_new = d_cum + 1._r8
     end if
