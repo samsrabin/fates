@@ -779,7 +779,7 @@ contains
       ! The extra leaf loss is added outside the longevity test above, so that it still
       ! applies where the longevity in use (e.g., the understory one) is zero.
       if (present(extra_leaf_turnover)) then
-         base_turnover(:) = base_turnover(:) + extra_leaf_turnover
+         base_turnover(leaf_organ) = base_turnover(leaf_organ) + extra_leaf_turnover
       end if
       
       base_turnover(repro_organ)  = 0.0_r8
