@@ -114,10 +114,10 @@ module EDPhysiologyMod
   use FatesAllometryMod  , only : bstore_allom
   use FatesAllometryMod  , only : bbgw_allom
   use FatesAllometryMod  , only : carea_allom
-  use EDCanopyStructureMod, only : CanopyLayerCrownArea
-  use FatesMossGrowthMod , only : MossRecruitCap
   use FatesAllometryMod  , only : CheckIntegratedAllometries
   use FatesAllometryMod, only : set_root_fraction
+  use EDCanopyStructureMod, only : CanopyLayerCrownArea
+  use FatesMossGrowthMod , only : MossRecruitCap
   use PRTGenericMod, only : prt_carbon_allom_hyp
   use PRTGenericMod, only : prt_cnp_flex_allom_hyp
   use PRTGenericMod, only : prt_vartypes
@@ -2706,8 +2706,9 @@ contains
 
             ! Moss cover grows only through recruitment, so limit moss recruits to the
             ! number whose crowns fit in the open area of the canopy layer they enter.
-            ! The layer's capacity is the patch area, the capacity canopy_structure
-            ! fills layers to, since no fraction of a layer is held open. Under full
+            ! The layer's capacity is what canopy_structure fills layers to,
+            ! (1 - imperfect_fraction) times the patch area; imperfect_fraction is 0 in
+            ! EDCanopyStructureMod, so the capacity is the patch area. Under full
             ! competition the layer's crowns include recruits made earlier in this call.
             !
             ! Only the seed mass for the recruits actually made is drawn below. Whatever
