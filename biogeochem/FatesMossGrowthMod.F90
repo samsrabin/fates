@@ -184,7 +184,7 @@ contains
     currentCohort%moss_selfshade_lai = currentCohort%treelai
     leaf_turnover_c0 = currentCohort%prt%GetTurnover(leaf_organ, carbon12_element)
 
-    call PRTMaintTurnover(currentCohort%prt,currentCohort%pft, currentCohort%canopy_layer,is_drought, &
+    call PRTMaintTurnover(currentCohort%prt,currentCohort%pft, 2,is_drought, &
          extra_leaf_turnover=extra_leaf_turnover)
 
     ! The leaf turnover slot holds every leaf loss together, so the longevity
