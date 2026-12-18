@@ -878,11 +878,7 @@ contains
                   ! rather than 0/0 where nothing was asked for
                   if (present(leaf_turnover_scale) .and. element_id == carbon12_element) then
                      ! Moss has a single leaf age class, so this one position's scale is its whole leaf's
-                     if (uncapped_turnover_mass > 0.0_r8) then
-                        leaf_turnover_scale = turnover_mass / uncapped_turnover_mass
-                     else
-                        leaf_turnover_scale = 0.0_r8
-                     end if
+                     leaf_turnover_scale = turnover_mass / uncapped_turnover_mass
                   end if
                end if
             end if
