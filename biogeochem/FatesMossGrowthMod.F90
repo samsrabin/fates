@@ -192,6 +192,9 @@ contains
     ! part is what remains after the extra fraction is taken out. That can come
     ! out below zero by rounding where longevity removes nothing. A day on which
     ! the leaf floor cut the loss short is recorded below instead.
+    currentCohort%moss_longevity_turnover = max(0._r8, &
+         currentCohort%prt%GetTurnover(leaf_organ, carbon12_element) - leaf_turnover_c0 - &
+         extra_leaf_turnover * moss_leaf_c)
 
     ! Where the leaf floor cut the day's loss short, each cause is charged its
     ! own fraction's share of the leaf actually removed, so the three still sum
@@ -199,6 +202,9 @@ contains
     if (leaf_turnover_scale < 1._r8) then
        currentCohort%moss_stress_turnover = moss_stress_rate * moss_leaf_c * leaf_turnover_scale
        currentCohort%moss_selfshade_turnover = moss_selfshade_rate * moss_leaf_c * leaf_turnover_scale
+       currentCohort%moss_longevity_turnover = max(0._r8, &
+            currentCohort%prt%GetTurnover(leaf_organ, carbon12_element) - leaf_turnover_c0 - &
+            extra_leaf_turnover * moss_leaf_c * leaf_turnover_scale)
     end if
 
   end subroutine MossMaintTurnover
