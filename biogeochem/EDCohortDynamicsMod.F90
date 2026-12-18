@@ -692,8 +692,8 @@ contains
      real(r8) :: newn
      real(r8) :: diff
      real(r8) :: coage_diff
-     real(r8) :: leaf_c_next   ! Leaf carbon * plant density of current (for weighting)
-     real(r8) :: leaf_c_curr   ! Leaf carbon * plant density of next (for weighting)
+     real(r8) :: leaf_c_next   ! Leaf carbon * plant density of next (for weighting)
+     real(r8) :: leaf_c_curr   ! Leaf carbon * plant density of current (for weighting)
      real(r8) :: leaf_c_target
      real(r8) :: dynamic_size_fusion_tolerance
      real(r8) :: dynamic_age_fusion_tolerance
