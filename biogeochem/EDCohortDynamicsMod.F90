@@ -827,7 +827,7 @@ contains
                                            currentCohort%coage_class, currentCohort%coage_by_pft_class)
                                    end if
 
-                                   ! Moss stress state. The stress-day count follows the parent holding more
+                                   ! Moss leaf-loss state. The stress-day count follows the parent holding more
                                    ! leaf carbon, so each parent's leaf is read before the pools are mixed.
                                    ! The daily leaf-loss diagnostics are per plant, so they take the mean
                                    ! weighted by plant number, and so does the LAI the self-shading loss read.

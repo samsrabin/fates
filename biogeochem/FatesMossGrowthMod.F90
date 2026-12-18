@@ -108,7 +108,7 @@ contains
     !
     ! DESCRIPTION:
     ! Daily fraction of leaf a moss cohort loses to self-shading when its LAI
-    ! exceeds a limit (Druel et al. Eq. 4): exp(l_coef * (lai - lai_lim)) - 1
+    ! exceeds a limit (Druel et al. 2017, Eq. 4): exp(l_coef * (lai - lai_lim)) - 1
     ! above lai_lim, and 0 at or below it.
     !
     ! ARGUMENTS:
@@ -119,8 +119,6 @@ contains
     ! RESULT:
     real(r8) :: rate                   ! leaf loss rate [1/day]
 
-    ! The threshold is an explicit branch rather than a floor on the formula, so the rate
-    ! is exactly 0 at and below lai_lim whatever exp returns for a non-positive argument.
     rate = 0._r8
     if (lai > lai_lim) then
        rate = exp(l_coef * (lai - lai_lim)) - 1._r8

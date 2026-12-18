@@ -4314,7 +4314,7 @@ contains
                            ccohort%c_area / AREA
                    end do
 
-                   ! Moss stress state. The stress-day count is summed weighted by plant
+                   ! Moss leaf-loss state. The stress-day count is summed weighted by plant
                    ! number here and divided by the plant count after the patch loop.
                    ! The leaf losses were saved by the day's turnover, since leaf has
                    ! changed since then.
