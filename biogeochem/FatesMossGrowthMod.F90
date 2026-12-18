@@ -161,6 +161,7 @@ contains
     real(r8) :: moss_selfshade_rate   ! moss daily leaf loss to self-shading [1/day]
     real(r8) :: moss_leaf_c           ! moss leaf carbon entering turnover [kgC/plant]
     real(r8) :: leaf_turnover_c0      ! leaf turnover recorded before today's maintenance turnover [kgC/plant]
+    real(r8) :: leaf_turnover_scale   ! leaf removed today over the leaf today's fractions asked for [-]
 
     ! Moss loses extra leaf once its NPP has been at or below zero for long
     ! enough. Today's NPP is known by now and counts toward the run, and the
@@ -185,15 +186,26 @@ contains
     leaf_turnover_c0 = currentCohort%prt%GetTurnover(leaf_organ, carbon12_element)
 
     call PRTMaintTurnover(currentCohort%prt,currentCohort%pft, currentCohort%canopy_layer,is_drought, &
-         extra_leaf_turnover=extra_leaf_turnover)
+         extra_leaf_turnover=extra_leaf_turnover, leaf_turnover_scale=leaf_turnover_scale)
 
     ! The leaf turnover slot holds every leaf loss together, so the longevity
     ! part is what remains after the extra fraction is taken out. That can come
-    ! out below zero by rounding where longevity removes nothing, or where the
-    ! leaf floor cut the day's loss short.
+    ! out below zero by rounding where longevity removes nothing. A day on which
+    ! the leaf floor cut the loss short is recorded below instead.
     currentCohort%moss_longevity_turnover = max(0._r8, &
          currentCohort%prt%GetTurnover(leaf_organ, carbon12_element) - leaf_turnover_c0 - &
          extra_leaf_turnover * moss_leaf_c)
+
+    ! Where the leaf floor cut the day's loss short, each cause is charged its
+    ! own fraction's share of the leaf actually removed, so the three still sum
+    ! to the day's leaf turnover. Other days keep the values above unchanged.
+    if (leaf_turnover_scale < 1._r8) then
+       currentCohort%moss_stress_turnover = moss_stress_rate * moss_leaf_c * leaf_turnover_scale
+       currentCohort%moss_selfshade_turnover = moss_selfshade_rate * moss_leaf_c * leaf_turnover_scale
+       currentCohort%moss_longevity_turnover = max(0._r8, &
+            currentCohort%prt%GetTurnover(leaf_organ, carbon12_element) - leaf_turnover_c0 - &
+            extra_leaf_turnover * moss_leaf_c * leaf_turnover_scale)
+    end if
 
   end subroutine MossMaintTurnover
 
