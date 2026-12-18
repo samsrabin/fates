@@ -1033,6 +1033,11 @@ contains
      ! from leaf, both through dbh_from_bleaf, so every setting that would make the leaf target
      ! differ from that function, or
      ! store leaf carbon where the moss code does not look for it, is refused here.
+     ! Moss dbh is also mat height in centimeters, so a moss cohort's height in meters must
+     ! be its dbh divided by 100, and its crown area must be a fixed footprint per plant,
+     ! the same at any dbh and any site crown spread, so that leaf carbon divided by crown
+     ! area is mat height times the carbon density of the live mat. Every setting that
+     ! would break either geometry is refused here as well.
      nleafage = size(prt_params%leaf_long,dim=2)
      do ipft = 1,npft
         if ( prt_params%vascular(ipft) /= ifalse ) cycle
@@ -1085,6 +1090,61 @@ contains
            write(fates_log(),*) 'pft number: ',ipft,' fates_phen_leaf_habit: ',prt_params%phen_leaf_habit(ipft), &
                 ' (evergreen is ',ievergreen,')'
            call endrun(msg='Non-vascular (moss) PFTs require an evergreen fates_phen_leaf_habit', &
+                additional_msg=errMsg(sourcefile, __LINE__))
+        end if
+
+        if ( prt_params%allom_hmode(ipft) /= 3 ) then
+           write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_allom_hmode = 3 (2-parameter power function):'
+           write(fates_log(),*) 'moss dbh is mat height in centimeters, so moss height in meters must be'
+           write(fates_log(),*) 'dbh / 100, which the power function gives with fates_allom_d2h1 = 0.01'
+           write(fates_log(),*) 'and fates_allom_d2h2 = 1.'
+           write(fates_log(),*) 'pft number: ',ipft,' fates_allom_hmode: ',prt_params%allom_hmode(ipft)
+           call endrun(msg='Non-vascular (moss) PFTs require fates_allom_hmode = 3', &
+                additional_msg=errMsg(sourcefile, __LINE__))
+        end if
+
+        if ( abs(prt_params%allom_d2h1(ipft) - 0.01_r8) > nearzero ) then
+           write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_allom_d2h1 = 0.01:'
+           write(fates_log(),*) 'moss dbh is mat height in centimeters, so moss height in meters must be'
+           write(fates_log(),*) 'dbh / 100, the coefficient of the power-law height allometry.'
+           write(fates_log(),*) 'pft number: ',ipft,' fates_allom_d2h1: ',prt_params%allom_d2h1(ipft)
+           call endrun(msg='Non-vascular (moss) PFTs require fates_allom_d2h1 = 0.01', &
+                additional_msg=errMsg(sourcefile, __LINE__))
+        end if
+
+        if ( abs(prt_params%allom_d2h2(ipft) - 1._r8) > nearzero ) then
+           write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_allom_d2h2 = 1:'
+           write(fates_log(),*) 'moss dbh is mat height in centimeters, so moss height in meters must be'
+           write(fates_log(),*) 'dbh / 100, linear in dbh.'
+           write(fates_log(),*) 'pft number: ',ipft,' fates_allom_d2h2: ',prt_params%allom_d2h2(ipft)
+           call endrun(msg='Non-vascular (moss) PFTs require fates_allom_d2h2 = 1', &
+                additional_msg=errMsg(sourcefile, __LINE__))
+        end if
+
+        if ( abs(prt_params%allom_d2bl2(ipft) + prt_params%allom_blca_expnt_diff(ipft)) > nearzero ) then
+           write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_allom_d2bl2 + fates_allom_blca_expnt_diff = 0:'
+           write(fates_log(),*) 'their sum is the exponent of dbh in crown area, and moss crown area must be'
+           write(fates_log(),*) 'a fixed footprint per plant at any dbh, so that leaf carbon divided by'
+           write(fates_log(),*) 'crown area is mat height times the carbon density of the live mat.'
+           write(fates_log(),*) 'pft number: ',ipft,' fates_allom_d2bl2: ',prt_params%allom_d2bl2(ipft), &
+                ' fates_allom_blca_expnt_diff: ',prt_params%allom_blca_expnt_diff(ipft)
+           call endrun(msg='Non-vascular (moss) PFTs require fates_allom_d2bl2 + fates_allom_blca_expnt_diff = 0', &
+                additional_msg=errMsg(sourcefile, __LINE__))
+        end if
+
+        if ( abs(prt_params%allom_d2ca_coefficient_min(ipft) - &
+             prt_params%allom_d2ca_coefficient_max(ipft)) > nearzero ) then
+           write(fates_log(),*) 'Non-vascular (moss) PFTs require'
+           write(fates_log(),*) 'fates_allom_d2ca_coefficient_min = fates_allom_d2ca_coefficient_max:'
+           write(fates_log(),*) 'crown area per plant moves between them with the site''s crown spread, and'
+           write(fates_log(),*) 'moss crown area must be a fixed footprint per plant at any spread, so that'
+           write(fates_log(),*) 'leaf carbon divided by crown area is mat height times the carbon density'
+           write(fates_log(),*) 'of the live mat.'
+           write(fates_log(),*) 'pft number: ',ipft, &
+                ' fates_allom_d2ca_coefficient_min: ',prt_params%allom_d2ca_coefficient_min(ipft), &
+                ' fates_allom_d2ca_coefficient_max: ',prt_params%allom_d2ca_coefficient_max(ipft)
+           call endrun(msg='Non-vascular (moss) PFTs require fates_allom_d2ca_coefficient_min = ' // &
+                'fates_allom_d2ca_coefficient_max', &
                 additional_msg=errMsg(sourcefile, __LINE__))
         end if
      end do
