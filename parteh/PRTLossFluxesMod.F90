@@ -884,7 +884,6 @@ contains
                         leaf_turnover_scale = 0.0_r8
                      end if
                   end if
-                  prt%variables(i_var)%turnover(i_pos) = prt%variables(i_var)%turnover(i_pos) + turnover_mass
                end if
             end if
 
