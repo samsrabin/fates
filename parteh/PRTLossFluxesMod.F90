@@ -869,7 +869,7 @@ contains
             ! mass; moss is refused at startup under CNP, so only carbon reaches here.
             leaf_to_floor = .false.
             if (present(extra_leaf_turnover) .and. organ_id == leaf_organ) then
-               if (.false.) then
+               if (turnover_mass >= prt%variables(i_var)%val(i_pos) - moss_leaf_floor) then
                   uncapped_turnover_mass = turnover_mass
                   turnover_mass = max(0.0_r8, prt%variables(i_var)%val(i_pos) - moss_leaf_floor)
                   leaf_to_floor = prt%variables(i_var)%val(i_pos) > moss_leaf_floor
