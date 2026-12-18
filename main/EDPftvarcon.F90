@@ -1030,7 +1030,7 @@ contains
      ! Moss growth relies on its leaf carbon being an exact, invertible function of
      ! its dbh (mat height): dbh is set from leaf whenever leaf and its target differ by more than calloc_abs_error
      ! (EvaluateAndCorrectDBH, up or down) and set back from leaf when a moss carbon deficit is paid
-     ! from leaf (dbh_from_bleaf), so every setting that would make the leaf target
+     ! from leaf, both through dbh_from_bleaf, so every setting that would make the leaf target
      ! differ from that function, or
      ! store leaf carbon where the moss code does not look for it, is refused here.
      nleafage = size(prt_params%leaf_long,dim=2)
