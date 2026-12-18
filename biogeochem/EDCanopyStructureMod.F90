@@ -1699,7 +1699,6 @@ contains
        end if
        currentCohort => currentCohort%shorter
     enddo
-    layer_area = layer_area + c_area
 
   end function CanopyLayerCrownArea
   
