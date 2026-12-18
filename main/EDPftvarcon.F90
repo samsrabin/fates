@@ -1037,7 +1037,9 @@ contains
      ! be its dbh divided by 100, and its crown area must be a fixed footprint per plant,
      ! the same at any dbh and any site crown spread, so that leaf carbon divided by crown
      ! area is mat height times the carbon density of the live mat. Every setting that
-     ! would break either geometry is refused here as well.
+     ! would break either geometry is refused here as well, except fates_allom_dbh_maxheight:
+     ! height mode 3 caps height there, so a mat taller than the cap is not dbh / 100, and that
+     ! cap is not checked here.
      nleafage = size(prt_params%leaf_long,dim=2)
      do ipft = 1,npft
         if ( prt_params%vascular(ipft) /= ifalse ) cycle
@@ -1106,7 +1108,7 @@ contains
         if ( abs(prt_params%allom_d2h1(ipft) - 0.01_r8) > nearzero ) then
            write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_allom_d2h1 = 0.01:'
            write(fates_log(),*) 'moss dbh is mat height in centimeters, so moss height in meters must be'
-           write(fates_log(),*) 'dbh / 100, the coefficient of the power-law height allometry.'
+           write(fates_log(),*) 'dbh / 100, so the coefficient of the power-law height allometry must be 0.01.'
            write(fates_log(),*) 'pft number: ',ipft,' fates_allom_d2h1: ',prt_params%allom_d2h1(ipft)
            call endrun(msg='Non-vascular (moss) PFTs require fates_allom_d2h1 = 0.01', &
                 additional_msg=errMsg(sourcefile, __LINE__))
