@@ -94,10 +94,27 @@ module test_MossStressTurnover
   real(r8), parameter :: dbh_moss = 2.0_r8
 
   ! Leaf and reproduction carbon of the turnover tests' moss cohort [kgC]. Reproduction
-  ! is non-zero, and differs from leaf, so that extra turnover applied to an organ other
-  ! than leaf would show.
+  ! is non-zero and differs from leaf. Its own turnover fraction is zero, and is set
+  ! after any other organ's, so it shows extra turnover applied to it directly but not
+  ! extra turnover added to every organ's fraction; the pools below cover that.
   real(r8), parameter :: leaf_moss = 4.0e-4_r8
   real(r8), parameter :: repro_moss = 1.5e-4_r8
+
+  ! Fine-root, sapwood, storage, and structural carbon [kgC] that
+  ! maintTurnover_extraLeafTurnover_addsToLongevity gives the moss cohort; every other
+  ! turnover test holds these pools at zero. Each differs from every other pool, so that
+  ! extra turnover applied to any one of them would show in that pool alone.
+  real(r8), parameter :: fnrt_moss = 2.0e-4_r8
+  real(r8), parameter :: sapw_moss = 3.0e-5_r8
+  real(r8), parameter :: store_moss = 6.0e-5_r8
+  real(r8), parameter :: struct_moss = 9.0e-5_r8
+
+  ! Moss branch and fine-root longevity written over the moss column [yr], so that each
+  ! of the pools above has a known, non-zero turnover fraction of its own: 1/(longevity
+  ! x days_per_year), branch longevity for sapwood, storage, and structure. They differ
+  ! from each other and from the leaf longevities.
+  real(r8), parameter :: branch_long_test = 6.0_r8
+  real(r8), parameter :: root_long_test = 2.5_r8
 
   ! Extra daily leaf fraction passed to PRTMaintTurnover in the ordinary case [1/day]
   real(r8), parameter :: extra_fraction = 0.01_r8
@@ -153,6 +170,8 @@ contains
     prt_params%phen_leaf_habit(this%moss_pft) = ievergreen
     prt_params%leaf_long(this%moss_pft, :) = leaf_long_canopy_test
     prt_params%leaf_long_ustory(this%moss_pft, :) = leaf_long_ustory_test
+    prt_params%branch_long(this%moss_pft) = branch_long_test
+    prt_params%root_long(this%moss_pft) = root_long_test
 
   end subroutine setUp
 
@@ -403,11 +422,15 @@ contains
     ! moss leaf on top of the longevity fraction, record it as leaf turnover, and leave
     ! every other organ alone.
     !
-    ! Top-canopy moss with leaf 4e-4 kgC and reproduction 1.5e-4 kgC, every other pool
-    ! zero, leaf longevity 1.25 yr, no drought, extra fraction 0.01/day. Leaf must fall
-    ! by (1/(1.25*365) + 0.01) of itself, the leaf turnover slot must hold the same mass,
-    ! reproduction (whose own turnover fraction is zero) must keep its carbon and record
-    ! no turnover, and PARTEH's mass check must pass. The mirror without the argument is
+    ! Top-canopy moss with leaf 4e-4 kgC, reproduction 1.5e-4, fine root 2e-4, sapwood
+    ! 3e-5, storage 6e-5, and structure 9e-5 kgC; leaf longevity 1.25 yr, branch
+    ! longevity 6 yr, fine-root longevity 2.5 yr; no drought; extra fraction 0.01/day.
+    ! Leaf must fall by (1/(1.25*365) + 0.01) of itself and the leaf turnover slot must
+    ! hold the same mass. Fine root must fall by exactly its own fraction, 1/(2.5*365),
+    ! and sapwood, storage, and structure by 1/(6*365), so the extra reaches leaf only.
+    ! Reproduction, whose own fraction is zero, must keep its carbon and record no
+    ! turnover, and PARTEH's mass check must pass. The non-leaf pools are set before the
+    ! rates are zeroed, so that the mass check starts from them. The mirror without the argument is
     ! maintTurnover_noExtraArgument_unchanged.
     class(TestMossStressTurnover), intent(inout) :: this
 
@@ -415,8 +438,16 @@ contains
     real(r8) :: expected      ! expected value of the quantity asserted next
     real(r8) :: leaf_end      ! leaf after the call [kgC]
     real(r8) :: leaf_turnover ! leaf turnover the call recorded [kgC]
+    real(r8) :: branch_frac   ! own daily turnover fraction of sapwood, storage, and structure [1/day]
+    real(r8) :: fnrt_frac     ! own daily turnover fraction of fine root [1/day]
+    real(r8) :: pool_end      ! non-leaf pool after the call [kgC]
 
     call MakeMossWithPools(this, leaf_moss)
+    call SetState(this%cohort%prt, fnrt_organ, carbon12_element, fnrt_moss)
+    call SetState(this%cohort%prt, sapw_organ, carbon12_element, sapw_moss)
+    call SetState(this%cohort%prt, store_organ, carbon12_element, store_moss)
+    call SetState(this%cohort%prt, struct_organ, carbon12_element, struct_moss)
+    call this%cohort%prt%ZeroRates()
 
     call PRTMaintTurnover(this%cohort%prt, this%moss_pft, this%cohort%canopy_layer, .false., &
          extra_leaf_turnover=extra_fraction)
@@ -427,6 +458,22 @@ contains
     expected = leaf_moss - removed
     @assertEqual(expected, leaf_end, tolerance=rel_tol*leaf_moss, message="leaf")
     @assertEqual(removed, leaf_turnover, tolerance=rel_tol*leaf_moss, message="leaf turnover")
+
+    fnrt_frac = 1.0_r8/(root_long_test*days_per_year)
+    branch_frac = 1.0_r8/(branch_long_test*days_per_year)
+    expected = fnrt_moss*(1.0_r8 - fnrt_frac)
+    pool_end = this%cohort%prt%GetState(fnrt_organ, carbon12_element)
+    @assertEqual(expected, pool_end, tolerance=rel_tol*fnrt_moss, message="fine root")
+    expected = sapw_moss*(1.0_r8 - branch_frac)
+    pool_end = this%cohort%prt%GetState(sapw_organ, carbon12_element)
+    @assertEqual(expected, pool_end, tolerance=rel_tol*sapw_moss, message="sapwood")
+    expected = store_moss*(1.0_r8 - branch_frac)
+    pool_end = this%cohort%prt%GetState(store_organ, carbon12_element)
+    @assertEqual(expected, pool_end, tolerance=rel_tol*store_moss, message="storage")
+    expected = struct_moss*(1.0_r8 - branch_frac)
+    pool_end = this%cohort%prt%GetState(struct_organ, carbon12_element)
+    @assertEqual(expected, pool_end, tolerance=rel_tol*struct_moss, message="structure")
+
     @assertEqual(repro_moss, this%cohort%prt%GetState(repro_organ, carbon12_element), message="reproduction")
     @assertEqual(0.0_r8, this%cohort%prt%GetTurnover(repro_organ, carbon12_element), message="reproduction turnover")
     call this%cohort%prt%CheckMassConservation(this%moss_pft, 0)
@@ -440,7 +487,8 @@ contains
     ! Maintenance turnover without the extra leaf fraction must remove only the
     ! longevity fraction of moss leaf.
     !
-    ! The setup of maintTurnover_extraLeafTurnover_addsToLongevity, called without the
+    ! The setup of maintTurnover_extraLeafTurnover_addsToLongevity, but with fine root,
+    ! sapwood, storage, and structure at zero, called without the
     ! argument. Leaf must fall by 1/(1.25*365) of itself, the leaf turnover slot must
     ! hold the same mass, and PARTEH's mass check must pass.
     class(TestMossStressTurnover), intent(inout) :: this
