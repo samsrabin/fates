@@ -201,10 +201,10 @@ contains
     ! to the day's leaf turnover. Other days keep the values above unchanged.
     if (leaf_turnover_scale < 1._r8) then
        currentCohort%moss_stress_turnover = moss_stress_rate * moss_leaf_c * leaf_turnover_scale
-       currentCohort%moss_selfshade_turnover = max(0._r8, &
+       currentCohort%moss_selfshade_turnover = moss_selfshade_rate * moss_leaf_c * leaf_turnover_scale
+       currentCohort%moss_longevity_turnover = max(0._r8, &
             currentCohort%prt%GetTurnover(leaf_organ, carbon12_element) - leaf_turnover_c0 - &
-            moss_stress_rate * moss_leaf_c * leaf_turnover_scale)
-       currentCohort%moss_longevity_turnover = 0._r8
+            extra_leaf_turnover * moss_leaf_c * leaf_turnover_scale)
     end if
 
   end subroutine MossMaintTurnover
