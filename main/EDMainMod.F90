@@ -591,6 +591,8 @@ contains
           ! If the current diameter of a plant is somehow less than what is consistent
           ! with what is allometrically consistent with the stuctural biomass, then
           ! correct the dbh to match.
+          ! For non-vascular plants (mosses), dbh is instead set from leaf biomass in
+          ! either direction, so it also falls on the day leaf is lost.
           call EvaluateAndCorrectDBH(currentCohort,delta_dbh,delta_height)
           
           ! We want to save these values for the newly recovered cohort as well
