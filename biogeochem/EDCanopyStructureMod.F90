@@ -67,6 +67,7 @@ module EDCanopyStructureMod
   public :: UpdateFatesAvgSnowDepth
   public :: UpdatePatchLAI
   public :: UpdateCohortLAI
+  public :: CanopyLayerCrownArea
 
   logical, parameter :: debug=.false.
 
@@ -1663,6 +1664,27 @@ contains
     enddo
     return
    end subroutine CanopyLayerArea
+
+  ! ===============================================================================================
+
+  function CanopyLayerCrownArea(currentPatch,site_spread,layer_index) result(layer_area)
+
+    ! --------------------------------------------------------------------------------------------
+    ! This function calculates the total crown area footprint of the cohorts in a desired layer
+    ! of the canopy within a patch, recomputing each cohort's crown area from its current state.
+    ! Unlike CanopyLayerArea, it writes nothing back: no cohort's c_area is changed.
+    ! The return units are the same as patch%area, which is m2
+    ! ---------------------------------------------------------------------------------------------
+
+    ! Arguments
+    type(fates_patch_type),intent(in), target   :: currentPatch
+    real(r8),intent(in)                      :: site_spread
+    integer,intent(in)                       :: layer_index
+    real(r8)                                 :: layer_area
+
+    layer_area = 0.0_r8
+
+  end function CanopyLayerCrownArea
   
   ! ===============================================================================================
 

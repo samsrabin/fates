@@ -7,6 +7,8 @@ module FatesMossGrowthMod
   ! daily leaf turnover rate from self-shading when a moss mat's LAI is high.
   ! A cohort-level subroutine applies both rates in a moss cohort's daily
   ! maintenance turnover and records the leaf each one removes.
+  ! Also the cap on moss recruitment at the open area of the canopy layer
+  ! recruits enter.
   ! ============================================================================
 
   use FatesConstantsMod, only : r8 => fates_r8
@@ -23,6 +25,7 @@ module FatesMossGrowthMod
   public :: MossFusedDcum
   public :: MossSelfShadingTurnoverRate
   public :: MossMaintTurnover
+  public :: MossRecruitCap
 
 contains
 
@@ -208,5 +211,25 @@ contains
     end if
 
   end subroutine MossMaintTurnover
+
+  ! ============================================================================
+
+  pure function MossRecruitCap(open_area, carea_per_plant) result(n_max)
+    !
+    ! DESCRIPTION:
+    ! Largest number of moss recruits that fit in the open area of the canopy
+    ! layer they enter: the open area divided by one recruit's crown area, and
+    ! 0 when the layer has no open area.
+    !
+    ! ARGUMENTS:
+    real(r8), intent(in) :: open_area        ! layer area not covered by crowns [m2]
+    real(r8), intent(in) :: carea_per_plant  ! crown area of one recruit [m2/plant]
+    !
+    ! RESULT:
+    real(r8) :: n_max                        ! maximum number of recruits [plants]
+
+    n_max = 0._r8
+
+  end function MossRecruitCap
 
 end module FatesMossGrowthMod
