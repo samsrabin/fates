@@ -1695,7 +1695,7 @@ contains
           dbh = currentCohort%dbh
           call carea_allom(dbh,currentCohort%n,site_spread, &
                currentCohort%pft,currentCohort%crowndamage,c_area)
-          layer_area = layer_area + currentCohort%c_area
+          layer_area = layer_area + c_area
        end if
        currentCohort => currentCohort%shorter
     enddo
