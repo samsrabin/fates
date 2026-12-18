@@ -1040,6 +1040,22 @@ contains
      ! would break either geometry is refused here as well.
      nleafage = size(prt_params%leaf_long,dim=2)
      do ipft = 1,npft
+        if ( abs(prt_params%allom_d2ca_coefficient_min(ipft) - &
+             prt_params%allom_d2ca_coefficient_max(ipft)) > nearzero ) then
+           write(fates_log(),*) 'Non-vascular (moss) PFTs require'
+           write(fates_log(),*) 'fates_allom_d2ca_coefficient_min = fates_allom_d2ca_coefficient_max:'
+           write(fates_log(),*) 'crown area per plant moves between them with the site''s crown spread, and'
+           write(fates_log(),*) 'moss crown area must be a fixed footprint per plant at any spread, so that'
+           write(fates_log(),*) 'leaf carbon divided by crown area is mat height times the carbon density'
+           write(fates_log(),*) 'of the live mat.'
+           write(fates_log(),*) 'pft number: ',ipft, &
+                ' fates_allom_d2ca_coefficient_min: ',prt_params%allom_d2ca_coefficient_min(ipft), &
+                ' fates_allom_d2ca_coefficient_max: ',prt_params%allom_d2ca_coefficient_max(ipft)
+           call endrun(msg='Non-vascular (moss) PFTs require fates_allom_d2ca_coefficient_min = ' // &
+                'fates_allom_d2ca_coefficient_max', &
+                additional_msg=errMsg(sourcefile, __LINE__))
+        end if
+
         if ( prt_params%vascular(ipft) /= ifalse ) cycle
 
         if ( prt_params%allom_lmode(ipft) /= 2 ) then
@@ -1129,22 +1145,6 @@ contains
            write(fates_log(),*) 'pft number: ',ipft,' fates_allom_d2bl2: ',prt_params%allom_d2bl2(ipft), &
                 ' fates_allom_blca_expnt_diff: ',prt_params%allom_blca_expnt_diff(ipft)
            call endrun(msg='Non-vascular (moss) PFTs require fates_allom_d2bl2 + fates_allom_blca_expnt_diff = 0', &
-                additional_msg=errMsg(sourcefile, __LINE__))
-        end if
-
-        if ( abs(prt_params%allom_d2ca_coefficient_min(ipft) - &
-             prt_params%allom_d2ca_coefficient_max(ipft)) > nearzero ) then
-           write(fates_log(),*) 'Non-vascular (moss) PFTs require'
-           write(fates_log(),*) 'fates_allom_d2ca_coefficient_min = fates_allom_d2ca_coefficient_max:'
-           write(fates_log(),*) 'crown area per plant moves between them with the site''s crown spread, and'
-           write(fates_log(),*) 'moss crown area must be a fixed footprint per plant at any spread, so that'
-           write(fates_log(),*) 'leaf carbon divided by crown area is mat height times the carbon density'
-           write(fates_log(),*) 'of the live mat.'
-           write(fates_log(),*) 'pft number: ',ipft, &
-                ' fates_allom_d2ca_coefficient_min: ',prt_params%allom_d2ca_coefficient_min(ipft), &
-                ' fates_allom_d2ca_coefficient_max: ',prt_params%allom_d2ca_coefficient_max(ipft)
-           call endrun(msg='Non-vascular (moss) PFTs require fates_allom_d2ca_coefficient_min = ' // &
-                'fates_allom_d2ca_coefficient_max', &
                 additional_msg=errMsg(sourcefile, __LINE__))
         end if
      end do
