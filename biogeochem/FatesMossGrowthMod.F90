@@ -122,8 +122,8 @@ contains
     ! The threshold is an explicit branch rather than a floor on the formula, so the rate
     ! is exactly 0 at and below lai_lim whatever exp returns for a non-positive argument.
     rate = 0._r8
-    if (lai > lai_lim - 1.0e-6_r8) then
-       rate = exp(l_coef * lai) - 1._r8
+    if (lai > lai_lim) then
+       rate = exp(l_coef * (lai - lai_lim)) - 1._r8
     end if
 
   end function MossSelfShadingTurnoverRate
