@@ -726,7 +726,7 @@ contains
 
       ! Nothing has been cut short until the moss leaf floor binds below
       if (present(leaf_turnover_scale)) then
-         leaf_turnover_scale = 1.0_r8
+         leaf_turnover_scale = 0.5_r8
       end if
       
       ! -----------------------------------------------------------------------------------
