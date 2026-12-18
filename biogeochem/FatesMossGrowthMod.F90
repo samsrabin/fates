@@ -181,9 +181,7 @@ contains
     moss_leaf_c = currentCohort%prt%GetState(leaf_organ, carbon12_element)
     currentCohort%moss_stress_turnover = moss_stress_rate * moss_leaf_c
     currentCohort%moss_selfshade_turnover = moss_selfshade_rate * moss_leaf_c
-    if (moss_selfshade_rate > 0._r8) then
     currentCohort%moss_selfshade_lai = currentCohort%treelai
-    end if
     leaf_turnover_c0 = currentCohort%prt%GetTurnover(leaf_organ, carbon12_element)
 
     call PRTMaintTurnover(currentCohort%prt,currentCohort%pft, currentCohort%canopy_layer,is_drought, &
