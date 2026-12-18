@@ -125,6 +125,7 @@ module EDPatchDynamicsMod
   public :: patch_pft_size_profile
   public :: disturbance_rates
   public :: check_patch_area
+  public :: SurvivorLeafBurnFrac
   private:: fuse_2_patches
 
   character(len=*), parameter, private :: sourcefile = &
@@ -1095,18 +1096,8 @@ contains
                                   ! Some of of the leaf mass from living plants has been
                                   ! burned off.  Here, we remove that mass, and
                                   ! tally it in the flux we sent to the atmosphere
-                                  if(prt_params%woody(currentCohort%pft) == itrue)then
-                                     leaf_burn_frac = currentCohort%fraction_crown_burned
-                                  else
-
-                                     ! Grasses and moss determine their fraction of leaves burned here
-
-                                     if (prt_params%vascular(currentCohort%pft) == ifalse) then
-                                        leaf_burn_frac = currentPatch%fuel%frac_burnt(fuel_classes%live_moss())
-                                     else
-                                        leaf_burn_frac = currentPatch%fuel%frac_burnt(fuel_classes%live_grass())
-                                     end if
-                                  endif
+                                  leaf_burn_frac = SurvivorLeafBurnFrac(currentCohort%pft, &
+                                       currentCohort%fraction_crown_burned, currentPatch%fuel%frac_burnt)
 
                                   ! Perform a check to make sure that spitfire gave
                                   ! us reasonable mortality and burn fraction rates
@@ -1713,6 +1704,32 @@ contains
 
     return
   end subroutine spawn_patches
+
+  ! -----------------------------------------------------------------------------------------
+
+  function SurvivorLeafBurnFrac(pft, fraction_crown_burned, frac_burnt) result(leaf_burn_frac)
+    !
+    ! !DESCRIPTION:
+    !  Fraction of a fire survivor's leaf mass that the fire burns off. Woody plants lose
+    !  the fraction of their crown that burned; grasses and moss lose the burnt fraction
+    !  of their own live fuel class. The live-moss class is looked up only for a
+    !  non-vascular PFT, because its accessor aborts when the moss fuel classes are absent.
+    !
+    ! !ARGUMENTS:
+    integer,  intent(in) :: pft                   ! the cohort's PFT index
+    real(r8), intent(in) :: fraction_crown_burned ! fraction of the cohort's crown burned [0-1]
+    real(r8), intent(in) :: frac_burnt(:)         ! the patch's burnt fraction of each fuel class [0-1]
+    real(r8)             :: leaf_burn_frac        ! fraction of the survivor's leaves burned [0-1]
+
+    if (prt_params%woody(pft) == itrue) then
+       leaf_burn_frac = fraction_crown_burned
+    else if (prt_params%vascular(pft) == ifalse) then
+       leaf_burn_frac = frac_burnt(fuel_classes%live_moss())
+    else
+       leaf_burn_frac = frac_burnt(fuel_classes%live_grass())
+    end if
+
+  end function SurvivorLeafBurnFrac
 
   ! -----------------------------------------------------------------------------------------
 

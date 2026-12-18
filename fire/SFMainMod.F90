@@ -39,6 +39,7 @@ module SFMainMod
 
   public :: DailyFireModel
   public :: UpdateFuelCharacteristics
+  public :: CalculatePostFireMortality
 
   ! ======================================================================================
 
