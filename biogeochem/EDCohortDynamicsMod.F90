@@ -1344,7 +1344,7 @@ contains
           ! the parameter checks enforce): above 0, allocation would put back some of
           ! the day's leaf turnover after this step, leaving leaf above its target, so
           ! the day's growth would skip leaf and go to reproduction.
-          if( abs( leaf_c - target_leaf_c ) > 0.0_r8 ) then
+          if( abs( leaf_c - target_leaf_c ) > calloc_abs_error ) then
              call dbh_from_bleaf(leaf_c, ipft, icrowndamage, canopy_trim, elongf_leaf, dbh)
              call h_allom(dbh, ipft, height_out)
              delta_dbh = dbh - currentCohort%dbh
