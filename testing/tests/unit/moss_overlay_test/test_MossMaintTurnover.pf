@@ -652,8 +652,10 @@ contains
     ! Leaf enters at 0, in the understory and in drought at treelai 3.0, where all three
     ! fractions are non-zero but the leaf they act on is not. Each loss must be exactly 0
     ! in place of yesterday's value. Any ratio of the leaf removed to the leaf asked for
-    ! is 0/0 here; under floating-point trapping, computing one is an abort rather than a
-    ! failed assertion, and without trapping it would leave a non-finite loss.
+    ! is 0/0 here, so the test pins that the routine runs to completion with finite
+    ! losses. What catches a routine that computes that ratio unguarded is the
+    ! floating-point trap of the debug unit build, which aborts the test rather than
+    ! failing an assertion: without trapping, the ratio need not reach any loss at all.
     ! The twin with leaf at the floor is mossMaintTurnover_leafAtFloor_recordsNoLoss; the
     ! two differ only in the leaf.
     class(TestMossMaintTurnover), intent(inout) :: this
