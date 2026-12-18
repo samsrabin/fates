@@ -499,12 +499,12 @@ module FatesFuelMod
           this%frac_burnt(i) = min(max_grass_frac, this%frac_burnt(i))
         else if (i == live_moss_i) then
           ! Moss does not inherit the grass cap above, which exists because we can't ever
-          ! kill all of the grass; moss carries no such assumption, as a moss mat can burn
-          ! off completely. Live moss gets its own limit instead, which defaults to 1.0, at
+          ! kill all of the grass; moss carries no such assumption.
+          ! Live moss gets its own limit instead, which defaults to 1.0, at
           ! which this min is a no-op; the knob exists so that the cap can be tightened
           ! during tuning without a code change. Note the capped value is still scaled by
-          ! (1 - SF_val_miner_total) below, exactly as grass's cap is, so a cap dialed in
-          ! during tuning is not the fraction that finally reaches leaf_burn_frac.
+          ! (1 - SF_val_miner_total) below, exactly as grass's cap is, so even uncapped a fire never consumes a whole moss mat, and a cap dialed in
+          ! during tuning is not the fraction that finally reaches moss fire mortality (fire_mort, set in CalculatePostFireMortality).
           this%frac_burnt(i) = min(hlm_moss_max_burn_frac, this%frac_burnt(i))
         end if
         

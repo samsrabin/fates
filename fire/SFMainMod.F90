@@ -570,7 +570,9 @@ contains
   subroutine CalculatePostFireMortality(currentSite)
     !
     !  DESCRIPTION:
-    !  Calculates mortality (for woody PFTs) due to fire from crown scorching and cambial damage
+    !  Calculates mortality due to fire: for woody PFTs from crown scorching and cambial
+    !  damage, and for moss from the fraction of the live-moss fuel class burnt. Other PFTs
+    !  get no fire mortality.
     !
     use SFEquationsMod, only : ScorchHeight, CrownFireMortality, CrownFractionBurnt
     use SFEquationsMod, only : CambialMortality, TotalFireMortality
@@ -630,6 +632,19 @@ contains
               currentCohort%fire_mort = TotalFireMortality(currentCohort%crownfire_mort, &
                 currentCohort%cambial_mort)
               
+            else if (prt_params%vascular(currentCohort%pft) == ifalse) then
+
+              ! Moss: a moss plant is a piece of the live-moss fuel bed, so the fire kills
+              ! the plants it consumes rather than singeing every plant. The fraction of
+              ! the cohort's plants killed is the fraction of the live-moss fuel class
+              ! burnt, and a killed plant's whole crown burns, so fire_litter_fluxes sends
+              ! all of its leaf and reproductive mass to the atmosphere rather than to
+              ! litter. Survivors lose nothing to the fire (see SurvivorLeafBurnFrac). No
+              ! PFT can be both non-vascular and woody, so moss never reaches the woody
+              ! branch above.
+              currentCohort%fire_mort = currentPatch%fuel%frac_burnt(fuel_classes%live_moss())
+              currentCohort%fraction_crown_burned = 1.0_r8
+
             end if 
             currentCohort => currentCohort%shorter
           end do 

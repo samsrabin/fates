@@ -1711,9 +1711,10 @@ contains
     !
     ! !DESCRIPTION:
     !  Fraction of a fire survivor's leaf mass that the fire burns off. Woody plants lose
-    !  the fraction of their crown that burned; grasses and moss lose the burnt fraction
-    !  of their own live fuel class. The live-moss class is looked up only for a
-    !  non-vascular PFT, because its accessor aborts when the moss fuel classes are absent.
+    !  the fraction of their crown that burned, and other vascular plants the burnt
+    !  fraction of the live-grass fuel class. Moss survivors lose none: fire kills the moss
+    !  plants it consumes outright (CalculatePostFireMortality in SFMainMod), and the dead
+    !  plants' leaf burns in fire_litter_fluxes, so the plants it spares are unburnt.
     !
     ! !ARGUMENTS:
     integer,  intent(in) :: pft                   ! the cohort's PFT index
@@ -1724,7 +1725,7 @@ contains
     if (prt_params%woody(pft) == itrue) then
        leaf_burn_frac = fraction_crown_burned
     else if (prt_params%vascular(pft) == ifalse) then
-       leaf_burn_frac = frac_burnt(fuel_classes%live_moss())
+       leaf_burn_frac = 0.0_r8
     else
        leaf_burn_frac = frac_burnt(fuel_classes%live_grass())
     end if
