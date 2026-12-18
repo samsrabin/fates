@@ -1028,7 +1028,8 @@ contains
      end if
 
      ! Moss growth relies on its leaf carbon being an exact, invertible function of
-     ! its dbh (mat height): dbh is set back from leaf when a moss carbon deficit is paid
+     ! its dbh (mat height): dbh is set from leaf whenever leaf and its target differ by more than calloc_abs_error
+     ! (EvaluateAndCorrectDBH, up or down) and set back from leaf when a moss carbon deficit is paid
      ! from leaf (dbh_from_bleaf), so every setting that would make the leaf target
      ! differ from that function, or
      ! store leaf carbon where the moss code does not look for it, is refused here.
@@ -1058,7 +1059,7 @@ contains
            write(fates_log(),*) 'Non-vascular (moss) PFTs require fates_alloc_store_priority_frac = 0:'
            write(fates_log(),*) 'moss growth is meant to send each day''s carbon to growth of leaf (mat'
            write(fates_log(),*) 'height) and reproduction after its leaf target has been reset to its leaf.'
-           write(fates_log(),*) 'A nonzero fraction puts leaf back ahead of that reset, which would leave'
+           write(fates_log(),*) 'A nonzero fraction puts leaf back after that reset, which would leave'
            write(fates_log(),*) 'leaf above its target, so growth would skip leaf and send the rest to'
            write(fates_log(),*) 'reproduction.'
            write(fates_log(),*) 'pft number: ',ipft,' fates_alloc_store_priority_frac: ', &

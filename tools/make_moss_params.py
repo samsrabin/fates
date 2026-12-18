@@ -469,7 +469,7 @@ MOSS_PFT_OVERRIDES = {
     # ahead of growth. Moss's growth scheme is meant to send each day's
     # carbon to growth, split by the reproductive fraction (below) as in
     # Druel et al. (2017), after its leaf target has been reset to its
-    # leaf. A nonzero fraction puts leaf back ahead of that reset, which
+    # leaf. A nonzero fraction puts leaf back after that reset, which
     # would leave leaf above its target, so growth would skip leaf and
     # send the rest to reproduction.
     "fates_alloc_store_priority_frac": 0.0,
