@@ -778,6 +778,9 @@ contains
 
       ! The extra leaf loss is added outside the longevity test above, so that it still
       ! applies where the longevity in use (e.g., the understory one) is zero.
+      ! SSR: This is not something that I can ever imagine happening, but Claude did it.
+      ! Since this guard seemingly has no downside other than confusion (why necessary?),
+      ! I'm keeping it but adding this comment.
       if (present(extra_leaf_turnover)) then
          base_turnover(leaf_organ) = base_turnover(leaf_organ) + extra_leaf_turnover
       end if
