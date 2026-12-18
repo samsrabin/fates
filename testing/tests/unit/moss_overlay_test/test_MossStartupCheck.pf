@@ -101,7 +101,7 @@ contains
     ! checkParams_vascularCrownVariesWithSpread_passes is the mirror for that one
     ! condition and differs from this test by one value on a vascular column. Every
     ! other test in this file differs from this one only on the moss column (or the leaf
-    ! age count).
+    ! age count and, in the all-vascular leaf-age mirror, the moss switch).
     class(TestMossStartupCheck), intent(inout) :: this
 
     logical :: vascular_other_hmode     ! some vascular column has a height mode other than 3
