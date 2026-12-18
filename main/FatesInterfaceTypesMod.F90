@@ -255,6 +255,12 @@ module FatesInterfaceTypesMod
   real(r8), public ::  hlm_moss_stress_end_days                     !  Consecutive days of NPP at or below 0 from
                                                                     !  which moss loses no more leaf to stress [days]
 
+  real(r8), public ::  hlm_moss_selfshade_lai_lim                   !  LAI per crown area above which moss loses leaf
+                                                                    !  to self-shading [m2 leaf/m2 crown]
+
+  real(r8), public ::  hlm_moss_selfshade_coef                      !  Exponential coefficient of moss leaf loss to
+                                                                    !  self-shading [m2 crown/m2 leaf]
+
   !  Note: the host setting that floors the moss water-film factor is NOT here. It is
   !  consumed only by LeafBiophysicsMod, which is deliberately buildable standalone and
   !  therefore must not use-associate this module, so it lands on lb_params instead --

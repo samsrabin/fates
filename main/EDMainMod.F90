@@ -20,6 +20,8 @@ module EDMainMod
   use FatesInterfaceTypesMod        , only : hlm_moss_stress_onset_days
   use FatesInterfaceTypesMod        , only : hlm_moss_stress_peak_days
   use FatesInterfaceTypesMod        , only : hlm_moss_stress_end_days
+  use FatesInterfaceTypesMod        , only : hlm_moss_selfshade_lai_lim
+  use FatesInterfaceTypesMod        , only : hlm_moss_selfshade_coef
   use FatesInterfaceTypesMod        , only : hlm_parteh_mode
   use FatesInterfaceTypesMod        , only : hlm_use_cohort_age_tracking
   use FatesInterfaceTypesMod        , only : hlm_reference_date
@@ -118,6 +120,7 @@ module EDMainMod
   use FatesLandUseChangeMod,  only: FatesGrazing
   use FatesMossGrowthMod,     only : MossStressDays
   use FatesMossGrowthMod,     only : MossStressTurnoverRate
+  use FatesMossGrowthMod,     only : MossSelfShadingTurnoverRate
 
   ! CIME Globals
   use shr_log_mod         , only : errMsg => shr_log_errMsg
@@ -397,6 +400,7 @@ contains
     real(r8) :: target_leaf_c
     real(r8) :: extra_leaf_turnover   ! moss daily leaf loss on top of leaf longevity [1/day]
     real(r8) :: moss_stress_rate      ! moss daily leaf loss to carbon stress [1/day]
+    real(r8) :: moss_selfshade_rate   ! moss daily leaf loss to self-shading [1/day]
     real(r8) :: moss_leaf_c           ! moss leaf carbon entering turnover [kgC/plant]
     real(r8) :: leaf_turnover_c0      ! leaf turnover recorded before today's maintenance turnover [kgC/plant]
     real(r8) :: current_fates_landuse_state_vector(n_landuse_cats)
@@ -585,10 +589,19 @@ contains
                 moss_stress_rate = MossStressTurnoverRate(currentCohort%d_cum, &
                      hlm_moss_stress_onset_days, hlm_moss_stress_peak_days, &
                      hlm_moss_stress_end_days, hlm_moss_stress_turnover_max)
-                extra_leaf_turnover = moss_stress_rate
+
+                ! It also loses leaf to self-shading once its LAI per crown area exceeds a
+                ! limit. treelai still holds the value canopy summarization set at the end
+                ! of yesterday, and this loss too acts on the leaf after grazing. The LAI
+                ! read is saved because treelai is recomputed before history is written.
+                moss_selfshade_rate = MossSelfShadingTurnoverRate(currentCohort%treelai, &
+                     hlm_moss_selfshade_lai_lim, hlm_moss_selfshade_coef)
+                extra_leaf_turnover = moss_stress_rate + moss_selfshade_rate
 
                 moss_leaf_c = currentCohort%prt%GetState(leaf_organ, carbon12_element)
                 currentCohort%moss_stress_turnover = moss_stress_rate * moss_leaf_c
+                currentCohort%moss_selfshade_turnover = moss_selfshade_rate * moss_leaf_c
+                currentCohort%moss_selfshade_lai = currentCohort%treelai
                 leaf_turnover_c0 = currentCohort%prt%GetTurnover(leaf_organ, carbon12_element)
 
                 call PRTMaintTurnover(currentCohort%prt,ft, currentCohort%canopy_layer,is_drought, &

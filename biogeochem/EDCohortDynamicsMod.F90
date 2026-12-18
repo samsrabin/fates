@@ -830,7 +830,7 @@ contains
                                    ! Moss stress state. The stress-day count follows the parent holding more
                                    ! leaf carbon, so each parent's leaf is read before the pools are mixed.
                                    ! The daily leaf-loss diagnostics are per plant, so they take the mean
-                                   ! weighted by plant number.
+                                   ! weighted by plant number, and so does the LAI the self-shading loss read.
                                    if (prt_params%vascular(currentCohort%pft) == ifalse) then
                                       leaf_c_curr = currentCohort%n * currentCohort%prt%GetState(leaf_organ, carbon12_element)
                                       leaf_c_next = nextc%n * nextc%prt%GetState(leaf_organ, carbon12_element)
@@ -841,6 +841,11 @@ contains
                                       currentCohort%moss_longevity_turnover = &
                                            (currentCohort%n*currentCohort%moss_longevity_turnover + &
                                            nextc%n*nextc%moss_longevity_turnover)/newn
+                                      currentCohort%moss_selfshade_turnover = &
+                                           (currentCohort%n*currentCohort%moss_selfshade_turnover + &
+                                           nextc%n*nextc%moss_selfshade_turnover)/newn
+                                      currentCohort%moss_selfshade_lai = (currentCohort%n*currentCohort%moss_selfshade_lai + &
+                                           nextc%n*nextc%moss_selfshade_lai)/newn
                                    end if
 
                                    ! Fuse all mass pools

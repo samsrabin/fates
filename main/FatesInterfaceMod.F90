@@ -1595,6 +1595,8 @@ contains
          hlm_moss_stress_onset_days = unset_double
          hlm_moss_stress_peak_days = unset_double
          hlm_moss_stress_end_days = unset_double
+         hlm_moss_selfshade_lai_lim = unset_double
+         hlm_moss_selfshade_coef = unset_double
          ! On lb_params, not FatesInterfaceTypesMod, so that LeafBiophysicsMod stays
          ! buildable standalone; see its declaration for why.
          lb_params%moss_co2_film_min = unset_double
@@ -1923,6 +1925,16 @@ contains
 
             if( abs(hlm_moss_stress_end_days-unset_double)<1e-10 ) then
                write(fates_log(),*) 'FATES dimension/parameter unset: hlm_moss_stress_end_days, exiting'
+               call endrun(msg=errMsg(sourcefile, __LINE__))
+            end if
+
+            if( abs(hlm_moss_selfshade_lai_lim-unset_double)<1e-10 ) then
+               write(fates_log(),*) 'FATES dimension/parameter unset: hlm_moss_selfshade_lai_lim, exiting'
+               call endrun(msg=errMsg(sourcefile, __LINE__))
+            end if
+
+            if( abs(hlm_moss_selfshade_coef-unset_double)<1e-10 ) then
+               write(fates_log(),*) 'FATES dimension/parameter unset: hlm_moss_selfshade_coef, exiting'
                call endrun(msg=errMsg(sourcefile, __LINE__))
             end if
 
@@ -2366,6 +2378,16 @@ contains
                hlm_moss_stress_end_days = rval
                if (fates_global_verbose()) then
                   write(fates_log(),*) 'Transfering hlm_moss_stress_end_days = ',rval,' to FATES'
+               end if
+            case ('moss_selfshade_lai_lim')
+               hlm_moss_selfshade_lai_lim = rval
+               if (fates_global_verbose()) then
+                  write(fates_log(),*) 'Transfering hlm_moss_selfshade_lai_lim = ',rval,' to FATES'
+               end if
+            case ('moss_selfshade_coef')
+               hlm_moss_selfshade_coef = rval
+               if (fates_global_verbose()) then
+                  write(fates_log(),*) 'Transfering hlm_moss_selfshade_coef = ',rval,' to FATES'
                end if
             case ('moss_co2_film_min')
                lb_params%moss_co2_film_min = rval

@@ -684,6 +684,8 @@ module FatesHistoryInterfaceMod
   integer :: ih_moss_dcum_si_pft
   integer :: ih_moss_stress_turnover_si_pft
   integer :: ih_moss_longevity_turnover_si_pft
+  integer :: ih_moss_selfshade_turnover_si_pft
+  integer :: ih_moss_treelai_si_pft
   integer :: ih_nocomp_pftpatchfraction_si_pft
   integer :: ih_nocomp_pftnpatches_si_pft
   integer :: ih_nocomp_pftburnedarea_si_pft
@@ -3237,6 +3239,8 @@ contains
     real(r8) :: storec_understory_scpf(numpft*nlevsclass)
     real(r8) :: a_sapw ! sapwood area [m^2]
     real(r8) :: c_sapw ! sapwood biomass [kgC]
+    real(r8) :: moss_treelai_ca_pft(numpft) ! crown area of moss cohorts not new today, the weight of
+                                            ! their self-shading LAI [m2 crown/m2 land]
 
     integer  :: i_dist, j_dist
 
@@ -3470,6 +3474,7 @@ contains
              storep_understory_scpf(:) = 0._r8
              storec_canopy_scpf(:) = 0._r8
              storec_understory_scpf(:) = 0._r8
+             moss_treelai_ca_pft(:) = 0._r8
              
              do i_dist = 1, n_landuse_cats
                 do j_dist = 1, n_landuse_cats
@@ -4313,6 +4318,10 @@ contains
                    ! number here and divided by the plant count after the patch loop.
                    ! The leaf losses were saved by the day's turnover, since leaf has
                    ! changed since then.
+                   ! So was the LAI the self-shading loss read, since treelai has been
+                   ! recomputed. It is summed weighted by crown area and divided by that
+                   ! crown area after the patch loop, skipping cohorts created today, which
+                   ! have not been through turnover yet.
                    if (hlm_use_moss == itrue) then
                       if (prt_params%vascular(ft) == ifalse) then
                          this%hvars(ih_moss_dcum_si_pft)%r82d(io_si,ft) = &
@@ -4323,6 +4332,15 @@ contains
                          this%hvars(ih_moss_longevity_turnover_si_pft)%r82d(io_si,ft) = &
                               this%hvars(ih_moss_longevity_turnover_si_pft)%r82d(io_si,ft) + &
                               n_perm2 * ccohort%moss_longevity_turnover / sec_per_day
+                         this%hvars(ih_moss_selfshade_turnover_si_pft)%r82d(io_si,ft) = &
+                              this%hvars(ih_moss_selfshade_turnover_si_pft)%r82d(io_si,ft) + &
+                              n_perm2 * ccohort%moss_selfshade_turnover / sec_per_day
+                         if (.not. ccohort%isnew) then
+                            this%hvars(ih_moss_treelai_si_pft)%r82d(io_si,ft) = &
+                                 this%hvars(ih_moss_treelai_si_pft)%r82d(io_si,ft) + &
+                                 ccohort%moss_selfshade_lai * ccohort%c_area * AREA_INV
+                            moss_treelai_ca_pft(ft) = moss_treelai_ca_pft(ft) + ccohort%c_area * AREA_INV
+                         end if
                       end if
                    end if
 
@@ -4407,11 +4425,16 @@ contains
 
              ! Turn the moss stress-day sum into a mean over moss plants. A PFT with no
              ! plants on the site keeps its zero rather than dividing zero by zero.
+             ! The same goes for the moss self-shading LAI and its crown area.
              if (hlm_use_moss == itrue) then
                 do ft = 1,numpft
                    if (prt_params%vascular(ft) == ifalse .and. hio_nindivs_si_pft(io_si,ft) > nearzero) then
                       this%hvars(ih_moss_dcum_si_pft)%r82d(io_si,ft) = &
                            this%hvars(ih_moss_dcum_si_pft)%r82d(io_si,ft) / hio_nindivs_si_pft(io_si,ft)
+                   end if
+                   if (prt_params%vascular(ft) == ifalse .and. moss_treelai_ca_pft(ft) > nearzero) then
+                      this%hvars(ih_moss_treelai_si_pft)%r82d(io_si,ft) = &
+                           this%hvars(ih_moss_treelai_si_pft)%r82d(io_si,ft) / moss_treelai_ca_pft(ft)
                    end if
                 end do
              end if
@@ -7799,6 +7822,24 @@ contains
                use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',    &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,    &
                index=ih_moss_longevity_turnover_si_pft)
+
+          ! TODO: Before merge, change these to default 'inactive'
+          call this%set_history_var(vname='FATES_MOSS_SELFSHADE_TURNOVER_PF',           &
+               units='kg m-2 s-1',                                                      &
+               long='moss leaf turnover from self-shading in kg carbon '//              &
+               'per m2 land area per second (non-vascular PFTs only)',                  &
+               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',    &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,    &
+               index=ih_moss_selfshade_turnover_si_pft)
+
+          ! TODO: Before merge, change these to default 'inactive'
+          call this%set_history_var(vname='FATES_MOSS_TREELAI_PF', units='m2 m-2',      &
+               long='leaf area per crown area read by moss self-shading turnover, '//  &
+               'crown-area-weighted mean over moss cohorts not created that day '//    &
+               '(non-vascular PFTs only)',                                              &
+               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',    &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,    &
+               index=ih_moss_treelai_si_pft)
 
           nocomp_if: if (hlm_use_nocomp .eq. itrue) then
              call this%set_history_var(vname='FATES_NOCOMP_NPATCHES_PF', units='',      &
