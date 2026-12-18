@@ -1,0 +1,394 @@
+module test_MossMaintTurnover
+  !
+  ! DESCRIPTION:
+  !   Tests FatesMossGrowthMod's MossMaintTurnover, a moss cohort's daily maintenance
+  !   turnover. It advances the cohort's count of consecutive stress days from the day's
+  !   NPP, removes the leaf longevity fraction plus the carbon-stress and self-shading
+  !   fractions of the cohort's leaf through PRTMaintTurnover, and records the leaf each
+  !   of the three causes removed and the LAI the self-shading rate read. The rate
+  !   functions themselves are tested in test_MossStressTurnover and test_MossSelfShading;
+  !   these tests pin how the routine wires them together.
+  !
+  !   Every case uses one moss cohort in the understory, in drought, with leaf longevity,
+  !   carbon-stress, and self-shading fractions that all differ from each other, so that
+  !   dropping, swapping, or overwriting one with another changes a result. The cohort's
+  !   diagnostics start at distinct "yesterday" values, so that one the routine fails to
+  !   write keeps a value that differs from the expected one.
+  !
+  use FatesConstantsMod,      only : r8 => fates_r8
+  use FatesConstantsMod,      only : ifalse
+  use FatesConstantsMod,      only : ievergreen
+  use FatesConstantsMod,      only : leaves_on
+  use FatesCohortMod,         only : fates_cohort_type
+  use FatesFactoryMod,        only : CohortFactory
+  use FatesMossGrowthMod,     only : MossMaintTurnover
+  use FatesInterfaceTypesMod, only : hlm_use_planthydro
+  use FatesInterfaceTypesMod, only : hlm_use_sp
+  use FatesInterfaceTypesMod, only : nleafage
+  use EDParamsMod,            only : nclmax
+  use PRTParametersMod,       only : prt_params
+  use PRTGenericMod,          only : SetState
+  use PRTGenericMod,          only : prt_global
+  use PRTGenericMod,          only : carbon12_element
+  use PRTGenericMod,          only : leaf_organ
+  use PRTGenericMod,          only : fnrt_organ
+  use PRTGenericMod,          only : sapw_organ
+  use PRTGenericMod,          only : store_organ
+  use PRTGenericMod,          only : struct_organ
+  use PRTGenericMod,          only : repro_organ
+  use MossOverlayFixtureMod,  only : InitMossOverlayGlobals
+  use funit
+
+  implicit none
+
+  @TestCase
+  type, extends(TestCase) :: TestMossMaintTurnover
+     type(fates_cohort_type), pointer :: cohort => null() ! the cohort under test
+     integer :: moss_pft                                  ! index of the moss column
+   contains
+     procedure :: setUp
+     procedure :: tearDown
+  end type TestMossMaintTurnover
+
+  ! Carbon-stress rate parameters passed to the routine: onset, peak, and end days
+  ! [days] and peak rate [1/day]. None is the model default.
+  real(r8), parameter :: d0_test = 10.0_r8
+  real(r8), parameter :: dm_test = 30.0_r8
+  real(r8), parameter :: df_test = 90.0_r8
+  real(r8), parameter :: k_l_max_test = 0.02_r8
+
+  ! Stress-day count the cohort carries into the day [days]. One more stress day brings
+  ! it halfway up the rise, so the carbon-stress fraction is half the peak rate, 0.01;
+  ! without the update it would be 0.009.
+  real(r8), parameter :: d_cum_start = 19.0_r8
+
+  ! The day's NPP [kgC/plant/day]: a stress day, and an ordinary positive NPP that ends
+  ! the stress run
+  real(r8), parameter :: npp_negative = -1.0e-7_r8
+  real(r8), parameter :: npp_positive = 2.0e-6_r8
+
+  ! Self-shading parameters passed to the routine: the LAI above which the loss begins
+  ! [m2 leaf/m2 crown] and the loss's exponential coefficient [m2 crown/m2 leaf]. Neither
+  ! is the model default.
+  real(r8), parameter :: lai_lim_test = 1.7_r8
+  real(r8), parameter :: l_coef_test = 0.05_r8
+
+  ! The cohort's treelai [m2 leaf/m2 crown], above the limit: a self-shading fraction of
+  ! exp(0.05 x 1.3) - 1, about 0.067, several times the carbon-stress fraction
+  real(r8), parameter :: treelai_test = 3.0_r8
+
+  ! Moss leaf longevity written over the moss column [yr], canopy and understory, and the
+  ! drought multiplier on it. The cohort is in the understory and in drought, so its
+  ! longevity fraction is 1/(4.0 x 0.5 x 365), about 0.0014. A routine that passed the
+  ! wrong canopy layer or dropped the drought state would read a different one.
+  real(r8), parameter :: leaf_long_canopy_test = 1.25_r8
+  real(r8), parameter :: leaf_long_ustory_test = 4.0_r8
+  real(r8), parameter :: fdrought_test = 0.5_r8
+  integer, parameter :: understory_layer = 2
+  logical, parameter :: in_drought = .true.
+
+  ! Days per year, for the expected longevity fraction
+  real(r8), parameter :: days_per_year = 365.0_r8
+
+  ! Moss cohort dbh [cm]; the pools are set by hand, so this only has to be a size the
+  ! cohort factory can build
+  real(r8), parameter :: dbh_moss = 2.0_r8
+
+  ! The cohort's leaf carbon, all in the first leaf age class [kgC/plant]. Every other
+  ! pool is zero.
+  real(r8), parameter :: leaf_moss = 4.0e-4_r8
+
+  ! Leaf turnover already recorded for the day before the routine runs [kgC/plant].
+  ! Deliberately not a state the model reaches for evergreen moss, whose leaf turnover
+  ! is zero until maintenance turnover runs; it makes the longevity diagnostic's
+  ! subtraction of the turnover recorded before the call visible. Nothing the tests
+  ! assert reads it except through that subtraction and the leaf turnover slot.
+  real(r8), parameter :: leaf_turnover_before = 3.0e-6_r8
+
+  ! The cohort's diagnostics as yesterday left them. Each differs from the value the
+  ! routine should write today. Yesterday's LAI is above the limit, so a self-shading
+  ! rate that read it would be non-zero and different, exp(0.05 x 0.5) - 1.
+  real(r8), parameter :: stress_turnover_yesterday = 2.5e-6_r8     ! [kgC/plant/day]
+  real(r8), parameter :: longevity_turnover_yesterday = 7.0e-7_r8  ! [kgC/plant/day]
+  real(r8), parameter :: selfshade_turnover_yesterday = 3.5e-6_r8  ! [kgC/plant/day]
+  real(r8), parameter :: selfshade_lai_yesterday = 2.2_r8          ! [m2 leaf/m2 crown]
+
+  ! Relative tolerance on rates and masses, each a few roundings of numbers of their own
+  ! order: about four orders of magnitude above double-precision machine epsilon
+  real(r8), parameter :: rel_tol = 1.0e-12_r8
+
+contains
+
+  subroutine setUp(this)
+    class(TestMossMaintTurnover), intent(inout) :: this
+
+    this%cohort => null()
+
+    call InitMossOverlayGlobals()
+
+    hlm_use_planthydro = ifalse
+    hlm_use_sp = ifalse
+
+    this%moss_pft = findloc(prt_params%vascular(:), ifalse, dim=1)
+
+    prt_params%phen_leaf_habit(this%moss_pft) = ievergreen
+    prt_params%leaf_long(this%moss_pft, :) = leaf_long_canopy_test
+    prt_params%leaf_long_ustory(this%moss_pft, :) = leaf_long_ustory_test
+    prt_params%senleaf_long_fdrought(this%moss_pft) = fdrought_test
+
+  end subroutine setUp
+
+  ! ------------------------------------------------------------------------------------
+
+  subroutine tearDown(this)
+    class(TestMossMaintTurnover), intent(inout) :: this
+
+    if (associated(this%cohort)) then
+       call this%cohort%FreeMemory()
+       deallocate(this%cohort)
+    end if
+
+  end subroutine tearDown
+
+  ! ------------------------------------------------------------------------------------
+
+  subroutine RunMossMaintTurnover(this, npp)
+    !
+    ! Builds a one-plant, untrimmed, understory moss cohort with leaves on through the
+    ! cohort factory; gives it leaf_moss of leaf and no other carbon, a leaf turnover of
+    ! leaf_turnover_before, d_cum_start stress days, the given NPP, treelai_test, and
+    ! yesterday's diagnostics; and runs MossMaintTurnover on it in drought with the
+    ! test's rate parameters.
+    !
+    class(TestMossMaintTurnover), intent(inout) :: this
+    real(r8), intent(in) :: npp ! the day's NPP [kgC/plant/day]
+
+    real(r8) :: can_lai(nclmax) ! canopy-layer LAI the factory needs [m2/m2]
+    integer  :: iage            ! leaf age class
+    integer  :: i_leaf          ! PARTEH variable index of leaf carbon
+
+    can_lai(:) = 0.0_r8
+    allocate(this%cohort)
+    call CohortFactory(this%cohort, this%moss_pft, can_lai, dbh=dbh_moss, number=1.0_r8, &
+         status=leaves_on, canopy_trim=1.0_r8, canopy_layer=understory_layer)
+
+    call SetState(this%cohort%prt, leaf_organ, carbon12_element, leaf_moss, 1)
+    do iage = 2, nleafage
+       call SetState(this%cohort%prt, leaf_organ, carbon12_element, 0.0_r8, iage)
+    end do
+    call SetState(this%cohort%prt, fnrt_organ, carbon12_element, 0.0_r8)
+    call SetState(this%cohort%prt, sapw_organ, carbon12_element, 0.0_r8)
+    call SetState(this%cohort%prt, store_organ, carbon12_element, 0.0_r8)
+    call SetState(this%cohort%prt, struct_organ, carbon12_element, 0.0_r8)
+    call SetState(this%cohort%prt, repro_organ, carbon12_element, 0.0_r8)
+    call this%cohort%prt%ZeroRates()
+    i_leaf = prt_global%sp_organ_map(leaf_organ, carbon12_element)
+    this%cohort%prt%variables(i_leaf)%turnover(1) = leaf_turnover_before
+
+    this%cohort%d_cum = d_cum_start
+    this%cohort%npp_acc = npp
+    this%cohort%treelai = treelai_test
+    this%cohort%moss_stress_turnover = stress_turnover_yesterday
+    this%cohort%moss_longevity_turnover = longevity_turnover_yesterday
+    this%cohort%moss_selfshade_turnover = selfshade_turnover_yesterday
+    this%cohort%moss_selfshade_lai = selfshade_lai_yesterday
+
+    call MossMaintTurnover(this%cohort, in_drought, d0_test, dm_test, df_test, k_l_max_test, &
+         lai_lim_test, l_coef_test)
+
+  end subroutine RunMossMaintTurnover
+
+  ! ------------------------------------------------------------------------------------
+
+  function LongevityFraction() result(fraction)
+    !
+    ! One day's leaf longevity fraction for an understory moss cohort in drought [1/day]
+    !
+    real(r8) :: fraction
+
+    fraction = 1.0_r8/(leaf_long_ustory_test*fdrought_test*days_per_year)
+
+  end function LongevityFraction
+
+  ! ------------------------------------------------------------------------------------
+
+  function StressFraction() result(fraction)
+    !
+    ! One day's carbon-stress leaf fraction after a stress day from d_cum_start, on the
+    ! rise from onset to peak [1/day]
+    !
+    real(r8) :: fraction
+
+    fraction = k_l_max_test*(d_cum_start + 1.0_r8 - d0_test)/(dm_test - d0_test)
+
+  end function StressFraction
+
+  ! ------------------------------------------------------------------------------------
+
+  function SelfShadeFraction() result(fraction)
+    !
+    ! One day's self-shading leaf fraction at treelai_test [1/day]
+    !
+    real(r8) :: fraction
+
+    fraction = exp(l_coef_test*(treelai_test - lai_lim_test)) - 1.0_r8
+
+  end function SelfShadeFraction
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine mossMaintTurnover_stressAndShade_removesAllFractions(this)
+    ! Moss maintenance turnover on a stress day with LAI above the self-shading limit
+    ! must remove the leaf longevity, carbon-stress, and self-shading fractions of the
+    ! leaf together.
+    !
+    ! Leaf 4e-4 kgC; longevity fraction 1/(4.0 x 0.5 x 365) for an understory cohort in
+    ! drought; carbon-stress fraction 0.01 on the twentieth stress day; self-shading
+    ! fraction exp(0.05 x 1.3) - 1. Leaf must fall by the sum of the three fractions of
+    ! itself, and the leaf turnover slot must hold the 3e-6 kgC it held before plus the
+    ! leaf removed. Each fraction differs from the others, so dropping one, or adding one
+    ! in place of another, changes the leaf removed.
+    class(TestMossMaintTurnover), intent(inout) :: this
+
+    real(r8) :: removed  ! expected leaf removed [kgC]
+    real(r8) :: expected ! expected value of the quantity asserted next
+    real(r8) :: actual   ! value of the quantity asserted next
+
+    call RunMossMaintTurnover(this, npp_negative)
+
+    removed = (LongevityFraction() + StressFraction() + SelfShadeFraction())*leaf_moss
+    expected = leaf_moss - removed
+    actual = this%cohort%prt%GetState(leaf_organ, carbon12_element)
+    @assertEqual(expected, actual, tolerance=rel_tol*leaf_moss, message="leaf after turnover")
+    expected = leaf_turnover_before + removed
+    actual = this%cohort%prt%GetTurnover(leaf_organ, carbon12_element)
+    @assertEqual(expected, actual, tolerance=rel_tol*leaf_moss, message="leaf turnover")
+
+  end subroutine mossMaintTurnover_stressAndShade_removesAllFractions
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine mossMaintTurnover_stressDay_stressDaysAdvance(this)
+    ! Moss maintenance turnover on a day of negative NPP must add the day to the
+    ! cohort's count of consecutive stress days.
+    !
+    ! From 19 stress days, NPP of -1e-7 kgC/plant/day must leave the count at exactly 20.
+    ! The mirror with positive NPP is mossMaintTurnover_positiveNpp_stressDaysReset.
+    class(TestMossMaintTurnover), intent(inout) :: this
+
+    real(r8) :: expected ! expected stress-day count [days]
+
+    call RunMossMaintTurnover(this, npp_negative)
+
+    expected = d_cum_start + 1.0_r8
+    @assertEqual(expected, this%cohort%d_cum, message="stress-day count")
+
+  end subroutine mossMaintTurnover_stressDay_stressDaysAdvance
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine mossMaintTurnover_positiveNpp_stressDaysReset(this)
+    ! Moss maintenance turnover on a day of positive NPP must end the cohort's stress
+    ! run and record no leaf loss to carbon stress.
+    !
+    ! From 19 stress days, NPP of 2e-6 kgC/plant/day must leave the count at exactly 0,
+    ! and the carbon-stress leaf loss at exactly 0 in place of yesterday's 2.5e-6
+    ! kgC/plant/day. The setup is that of mossMaintTurnover_stressDay_stressDaysAdvance
+    ! with the sign of NPP reversed, so together they pin that the routine reads the
+    ! cohort's NPP.
+    class(TestMossMaintTurnover), intent(inout) :: this
+
+    call RunMossMaintTurnover(this, npp_positive)
+
+    @assertEqual(0.0_r8, this%cohort%d_cum, message="stress-day count")
+    @assertEqual(0.0_r8, this%cohort%moss_stress_turnover, message="carbon-stress leaf loss")
+
+  end subroutine mossMaintTurnover_positiveNpp_stressDaysReset
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine mossMaintTurnover_stressDay_recordsStressLoss(this)
+    ! Moss maintenance turnover on a stress day must record the carbon-stress fraction
+    ! of the leaf the cohort held before turnover as its carbon-stress leaf loss.
+    !
+    ! Carbon-stress fraction 0.01 of leaf 4e-4 kgC: 4e-6 kgC/plant/day, in place of
+    ! yesterday's 2.5e-6.
+    class(TestMossMaintTurnover), intent(inout) :: this
+
+    real(r8) :: expected ! expected carbon-stress leaf loss [kgC/plant/day]
+
+    call RunMossMaintTurnover(this, npp_negative)
+
+    expected = StressFraction()*leaf_moss
+    @assertEqual(expected, this%cohort%moss_stress_turnover, tolerance=rel_tol*expected, message="carbon-stress leaf loss")
+
+  end subroutine mossMaintTurnover_stressDay_recordsStressLoss
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine mossMaintTurnover_laiAboveLimit_recordsShadeLoss(this)
+    ! Moss maintenance turnover with LAI above the self-shading limit must record the
+    ! self-shading fraction of the leaf the cohort held before turnover as its
+    ! self-shading leaf loss.
+    !
+    ! Self-shading fraction exp(0.05 x 1.3) - 1, about 0.067, of leaf 4e-4 kgC, in place
+    ! of yesterday's 3.5e-6 kgC/plant/day. The carbon-stress fraction is 0.01 and
+    ! yesterday's LAI of 2.2 would give about 0.025, so the loss computed from either
+    ! shows, as does one computed from the leaf after turnover.
+    class(TestMossMaintTurnover), intent(inout) :: this
+
+    real(r8) :: expected ! expected self-shading leaf loss [kgC/plant/day]
+
+    call RunMossMaintTurnover(this, npp_negative)
+
+    expected = SelfShadeFraction()*leaf_moss
+    @assertEqual(expected, this%cohort%moss_selfshade_turnover, tolerance=rel_tol*expected, message="self-shading leaf loss")
+
+  end subroutine mossMaintTurnover_laiAboveLimit_recordsShadeLoss
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine mossMaintTurnover_laiAboveLimit_recordsTreelai(this)
+    ! Moss maintenance turnover must record the cohort's treelai as the LAI its
+    ! self-shading loss read.
+    !
+    ! treelai 3.0 must replace yesterday's 2.2 exactly.
+    class(TestMossMaintTurnover), intent(inout) :: this
+
+    call RunMossMaintTurnover(this, npp_negative)
+
+    @assertEqual(treelai_test, this%cohort%moss_selfshade_lai, message="LAI the self-shading loss read")
+
+  end subroutine mossMaintTurnover_laiAboveLimit_recordsTreelai
+
+  ! ------------------------------------------------------------------------------------
+
+  @Test
+  subroutine mossMaintTurnover_stressAndShade_longevityLossOnly(this)
+    ! Moss maintenance turnover on a stress day with LAI above the self-shading limit
+    ! must record only the leaf longevity fraction of the leaf as its longevity leaf
+    ! loss, excluding both extra losses and any leaf turnover recorded before the call.
+    !
+    ! Longevity fraction 1/(4.0 x 0.5 x 365) of leaf 4e-4 kgC, about 5.5e-7
+    ! kgC/plant/day, in place of yesterday's 7e-7. Taking out only the carbon-stress
+    ! loss would leave the self-shading loss of about 2.7e-5 in it, taking out only the
+    ! self-shading loss would leave the 4e-6 carbon-stress loss, and leaving in the 3e-6
+    ! kgC of leaf turnover recorded before the call would add that.
+    class(TestMossMaintTurnover), intent(inout) :: this
+
+    real(r8) :: expected ! expected longevity leaf loss [kgC/plant/day]
+
+    call RunMossMaintTurnover(this, npp_negative)
+
+    expected = LongevityFraction()*leaf_moss
+    @assertEqual(expected, this%cohort%moss_longevity_turnover, tolerance=rel_tol*leaf_moss, message="longevity leaf loss")
+
+  end subroutine mossMaintTurnover_stressAndShade_longevityLossOnly
+
+end module test_MossMaintTurnover
