@@ -3,7 +3,8 @@ module FatesMossGrowthMod
   ! ============================================================================
   ! Pure functions for moss leaf loss under prolonged carbon stress: the count
   ! of consecutive stress days a moss cohort carries, the daily leaf turnover
-  ! rate that count implies, and the count a fused cohort inherits.
+  ! rate that count implies, and the count a fused cohort inherits. Also the
+  ! daily leaf turnover rate from self-shading when a moss mat's LAI is high.
   ! ============================================================================
 
   use FatesConstantsMod, only : r8 => fates_r8
@@ -14,6 +15,7 @@ module FatesMossGrowthMod
   public :: MossStressDays
   public :: MossStressTurnoverRate
   public :: MossFusedDcum
+  public :: MossSelfShadingTurnoverRate
 
 contains
 
@@ -99,5 +101,27 @@ contains
     end if
 
   end function MossFusedDcum
+
+  ! ============================================================================
+
+  pure function MossSelfShadingTurnoverRate(lai, lai_lim, l_coef) result(rate)
+    !
+    ! DESCRIPTION:
+    ! Daily fraction of leaf a moss cohort loses to self-shading when its LAI
+    ! exceeds a limit (Druel et al. Eq. 4): exp(l_coef * (lai - lai_lim)) - 1
+    ! above lai_lim, and 0 at or below it.
+    !
+    ! ARGUMENTS:
+    real(r8), intent(in) :: lai        ! cohort's leaf area per crown area [m2 leaf/m2 crown]
+    real(r8), intent(in) :: lai_lim    ! LAI above which self-shading loss begins [m2 leaf/m2 crown]
+    real(r8), intent(in) :: l_coef     ! exponential coefficient of the loss [m2 crown/m2 leaf]
+    !
+    ! RESULT:
+    real(r8) :: rate                   ! leaf loss rate [1/day]
+
+    ! Placeholder: not yet implemented
+    rate = 0._r8
+
+  end function MossSelfShadingTurnoverRate
 
 end module FatesMossGrowthMod

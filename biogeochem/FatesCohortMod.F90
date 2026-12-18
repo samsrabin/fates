@@ -285,6 +285,8 @@ module FatesCohortMod
     real(r8) :: d_cum                   ! consecutive days with NPP at or below 0 [days]
     real(r8) :: moss_stress_turnover    ! today's leaf loss to carbon stress [kgC/plant/day]
     real(r8) :: moss_longevity_turnover ! today's leaf loss to leaf longevity alone [kgC/plant/day]
+    real(r8) :: moss_selfshade_turnover ! today's leaf loss to self-shading [kgC/plant/day]
+    real(r8) :: moss_selfshade_lai      ! treelai the self-shading loss rate read today [m2 leaf/m2 crown]
 
     !---------------------------------------------------------------------------
 
@@ -474,6 +476,8 @@ module FatesCohortMod
       this%d_cum                   = nan
       this%moss_stress_turnover    = nan
       this%moss_longevity_turnover = nan
+      this%moss_selfshade_turnover = nan
+      this%moss_selfshade_lai      = nan
 
     end subroutine NanValues
    
@@ -571,6 +575,8 @@ module FatesCohortMod
       this%d_cum                   = 0._r8
       this%moss_stress_turnover    = 0._r8
       this%moss_longevity_turnover = 0._r8
+      this%moss_selfshade_turnover = 0._r8
+      this%moss_selfshade_lai      = 0._r8
     
     end subroutine ZeroValues
    
@@ -1174,6 +1180,8 @@ module FatesCohortMod
       write(fates_log(),*) 'cohort%d_cum                  = ', this%d_cum
       write(fates_log(),*) 'cohort%moss_stress_turnover   = ', this%moss_stress_turnover
       write(fates_log(),*) 'cohort%moss_longevity_turnover = ', this%moss_longevity_turnover
+      write(fates_log(),*) 'cohort%moss_selfshade_turnover = ', this%moss_selfshade_turnover
+      write(fates_log(),*) 'cohort%moss_selfshade_lai      = ', this%moss_selfshade_lai
    
       if (associated(this%co_hydr)) call this%co_hydr%Dump()
    
