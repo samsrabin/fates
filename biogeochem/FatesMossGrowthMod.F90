@@ -174,7 +174,7 @@ contains
     ! limit. treelai still holds the value canopy summarization set at the end
     ! of yesterday, and this loss too acts on the leaf after grazing. The LAI
     ! read is saved because treelai is recomputed before history is written.
-    moss_selfshade_rate = MossSelfShadingTurnoverRate(currentCohort%moss_selfshade_lai, &
+    moss_selfshade_rate = MossSelfShadingTurnoverRate(currentCohort%treelai, &
          selfshade_lai_lim, selfshade_coef)
     extra_leaf_turnover = moss_stress_rate + moss_selfshade_rate
 
