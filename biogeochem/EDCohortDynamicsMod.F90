@@ -69,6 +69,7 @@ Module EDCohortDynamicsMod
   use FatesAllometryMod  , only : ForceDBH
   use FatesAllometryMod  , only : dbh_from_bleaf
   use FatesAllometryMod    , only : set_root_fraction
+  use FatesMossGrowthMod,     only : MossFusedDcum
   use PRTGenericMod,          only : prt_carbon_allom_hyp
   use PRTGenericMod,          only : prt_cnp_flex_allom_hyp
   use PRTGenericMod,          only : prt_vartypes
@@ -824,6 +825,22 @@ contains
                                    if (hlm_use_cohort_age_tracking .eq.itrue) then
                                       call coagetype_class_index(currentCohort%coage, currentCohort%pft, &
                                            currentCohort%coage_class, currentCohort%coage_by_pft_class)
+                                   end if
+
+                                   ! Moss stress state. The stress-day count follows the parent holding more
+                                   ! leaf carbon, so each parent's leaf is read before the pools are mixed.
+                                   ! The daily leaf-loss diagnostics are per plant, so they take the mean
+                                   ! weighted by plant number.
+                                   if (prt_params%vascular(currentCohort%pft) == ifalse) then
+                                      leaf_c_curr = currentCohort%n * currentCohort%prt%GetState(leaf_organ, carbon12_element)
+                                      leaf_c_next = nextc%n * nextc%prt%GetState(leaf_organ, carbon12_element)
+                                      currentCohort%d_cum = MossFusedDcum(currentCohort%d_cum, leaf_c_curr, &
+                                           nextc%d_cum, leaf_c_next)
+                                      currentCohort%moss_stress_turnover = (currentCohort%n*currentCohort%moss_stress_turnover + &
+                                           nextc%n*nextc%moss_stress_turnover)/newn
+                                      currentCohort%moss_longevity_turnover = &
+                                           (currentCohort%n*currentCohort%moss_longevity_turnover + &
+                                           nextc%n*nextc%moss_longevity_turnover)/newn
                                    end if
 
                                    ! Fuse all mass pools

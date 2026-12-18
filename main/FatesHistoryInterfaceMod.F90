@@ -681,6 +681,9 @@ module FatesHistoryInterfaceMod
   integer :: ih_meansmp_si_pft
   integer :: ih_elong_factor_si_pft
   integer :: ih_btran_si_pft
+  integer :: ih_moss_dcum_si_pft
+  integer :: ih_moss_stress_turnover_si_pft
+  integer :: ih_moss_longevity_turnover_si_pft
   integer :: ih_nocomp_pftpatchfraction_si_pft
   integer :: ih_nocomp_pftnpatches_si_pft
   integer :: ih_nocomp_pftburnedarea_si_pft
@@ -4306,6 +4309,23 @@ contains
                            ccohort%c_area / AREA
                    end do
 
+                   ! Moss stress state. The stress-day count is summed weighted by plant
+                   ! number here and divided by the plant count after the patch loop.
+                   ! The leaf losses were saved by the day's turnover, since leaf has
+                   ! changed since then.
+                   if (hlm_use_moss == itrue) then
+                      if (prt_params%vascular(ft) == ifalse) then
+                         this%hvars(ih_moss_dcum_si_pft)%r82d(io_si,ft) = &
+                              this%hvars(ih_moss_dcum_si_pft)%r82d(io_si,ft) + n_perm2 * ccohort%d_cum
+                         this%hvars(ih_moss_stress_turnover_si_pft)%r82d(io_si,ft) = &
+                              this%hvars(ih_moss_stress_turnover_si_pft)%r82d(io_si,ft) + &
+                              n_perm2 * ccohort%moss_stress_turnover / sec_per_day
+                         this%hvars(ih_moss_longevity_turnover_si_pft)%r82d(io_si,ft) = &
+                              this%hvars(ih_moss_longevity_turnover_si_pft)%r82d(io_si,ft) + &
+                              n_perm2 * ccohort%moss_longevity_turnover / sec_per_day
+                      end if
+                   end if
+
                    ccohort => ccohort%taller
                 enddo cohortloop ! cohort loop
 
@@ -4382,6 +4402,17 @@ contains
              if (area_veg_btran > nearzero) then
                 do ft = 1,numpft
                    hio_btran_si_pft(io_si,ft) = hio_btran_si_pft(io_si,ft) / area_veg_btran
+                end do
+             end if
+
+             ! Turn the moss stress-day sum into a mean over moss plants. A PFT with no
+             ! plants on the site keeps its zero rather than dividing zero by zero.
+             if (hlm_use_moss == itrue) then
+                do ft = 1,numpft
+                   if (prt_params%vascular(ft) == ifalse .and. hio_nindivs_si_pft(io_si,ft) > nearzero) then
+                      this%hvars(ih_moss_dcum_si_pft)%r82d(io_si,ft) = &
+                           this%hvars(ih_moss_dcum_si_pft)%r82d(io_si,ft) / hio_nindivs_si_pft(io_si,ft)
+                   end if
                 end do
              end if
 
@@ -7742,6 +7773,32 @@ contains
                use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',    &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,    &
                index=ih_btran_si_pft)
+
+          ! TODO: Before merge, change these to default 'inactive'
+          call this%set_history_var(vname='FATES_MOSS_DCUM_PF', units='days',          &
+               long='consecutive days with NPP at or below zero, mean over moss '//   &
+               'plants (non-vascular PFTs only)',                                      &
+               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',    &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,    &
+               index=ih_moss_dcum_si_pft)
+
+          ! TODO: Before merge, change these to default 'inactive'
+          call this%set_history_var(vname='FATES_MOSS_STRESS_TURNOVER_PF',              &
+               units='kg m-2 s-1',                                                      &
+               long='moss leaf turnover from prolonged carbon stress in kg carbon '//   &
+               'per m2 land area per second (non-vascular PFTs only)',                  &
+               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',    &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,    &
+               index=ih_moss_stress_turnover_si_pft)
+
+          ! TODO: Before merge, change these to default 'inactive'
+          call this%set_history_var(vname='FATES_MOSS_LONGEVITY_TURNOVER_PF',           &
+               units='kg m-2 s-1',                                                      &
+               long='moss leaf turnover from leaf longevity alone in kg carbon '//      &
+               'per m2 land area per second (non-vascular PFTs only)',                  &
+               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',    &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,    &
+               index=ih_moss_longevity_turnover_si_pft)
 
           nocomp_if: if (hlm_use_nocomp .eq. itrue) then
              call this%set_history_var(vname='FATES_NOCOMP_NPATCHES_PF', units='',      &

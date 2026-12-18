@@ -31,8 +31,13 @@ contains
     ! RESULT:
     real(r8) :: d_cum_new              ! consecutive stress days including today [days]
 
-    ! Placeholder: not yet implemented
+    ! Any positive NPP ends the run. NPP of exactly zero counts as a stress day: moss
+    ! under snow has NPP of exactly zero, and a long snow season is the stress the count
+    ! exists to measure.
     d_cum_new = 0._r8
+    if (npp <= 0._r8) then
+       d_cum_new = d_cum + 1._r8
+    end if
 
   end function MossStressDays
 
@@ -54,8 +59,18 @@ contains
     ! RESULT:
     real(r8) :: rate                   ! leaf loss rate [1/day]
 
-    ! Placeholder: not yet implemented
+    ! Zero up to and including d0, rising linearly to k_l_max at dm, falling linearly
+    ! back to zero at df, and zero from then on: the fall represents resistance acquired
+    ! over a long stress run. Excluding both ends from the ramps means neither divides
+    ! by zero when dm equals d0 or df equals dm.
     rate = 0._r8
+    if (d_cum > d0 .and. d_cum < df) then
+       if (d_cum <= dm) then
+          rate = k_l_max * (d_cum - d0) / (dm - d0)
+       else
+          rate = k_l_max * (df - d_cum) / (df - dm)
+       end if
+    end if
 
   end function MossStressTurnoverRate
 
@@ -75,8 +90,13 @@ contains
     ! RESULT:
     real(r8) :: d_cum                  ! fused cohort's consecutive stress days [days]
 
-    ! Placeholder: not yet implemented
-    d_cum = 0._r8
+    ! The parent holding more leaf carbon dominates the fused cohort, so its stress
+    ! history is the one kept. A tie keeps the surviving cohort's count.
+    if (leafc2 > leafc1) then
+       d_cum = d_cum2
+    else
+       d_cum = d_cum1
+    end if
 
   end function MossFusedDcum
 

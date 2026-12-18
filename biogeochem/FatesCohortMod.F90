@@ -822,6 +822,11 @@ module FatesCohortMod
       copyCohort%rx_crown_mort           = this%rx_crown_mort
       copyCohort%rx_fire_mort            = this%rx_fire_mort
 
+      ! MOSS
+      copyCohort%d_cum                   = this%d_cum
+      copyCohort%moss_stress_turnover    = this%moss_stress_turnover
+      copyCohort%moss_longevity_turnover = this%moss_longevity_turnover
+
       ! HYDRAULICS
       if (hlm_use_planthydro .eq. itrue) then
         call copyCohort%co_hydr%CopyCohortHydraulics(this%co_hydr)

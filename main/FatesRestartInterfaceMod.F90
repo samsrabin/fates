@@ -132,6 +132,7 @@ module FatesRestartInterfaceMod
   integer :: ir_emadcxdt_co
   integer :: ir_cx0_co
   integer :: ir_cnplimiter_co
+  integer :: ir_d_cum_co
   integer :: ir_daily_nh4_uptake_co
   integer :: ir_daily_no3_uptake_co
   integer :: ir_daily_n_fixation_co
@@ -887,6 +888,13 @@ contains
             units='kgN/plant/day', flushval = flushzero, &
             hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_daily_n_demand_co )
        
+    end if
+
+    if (hlm_use_moss == itrue) then
+       call this%set_restart_var(vname='fates_d_cum', vtype=cohort_r8, &
+            long_name='ed cohort - consecutive days with NPP at or below zero (moss)', &
+            units='days', flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_d_cum_co )
     end if
        
     call this%set_restart_var(vname='fates_size_class_lasttimestep', vtype=cohort_int, &
@@ -2713,6 +2721,10 @@ contains
                    this%rvars(ir_daily_p_demand_co)%r81d(io_idx_co) = ccohort%daily_p_demand
                 end if
 
+                if (hlm_use_moss == itrue) then
+                   this%rvars(ir_d_cum_co)%r81d(io_idx_co) = ccohort%d_cum
+                end if
+
                 if(hlm_use_planthydro==itrue)then
 
                    ! Load the water contents
@@ -3762,6 +3774,10 @@ contains
                    ccohort%daily_p_gain = this%rvars(ir_daily_p_uptake_co)%r81d(io_idx_co)
                    ccohort%daily_n_demand = this%rvars(ir_daily_n_demand_co)%r81d(io_idx_co)
                    ccohort%daily_p_demand = this%rvars(ir_daily_p_demand_co)%r81d(io_idx_co)
+                end if
+
+                if (hlm_use_moss == itrue) then
+                   ccohort%d_cum = this%rvars(ir_d_cum_co)%r81d(io_idx_co)
                 end if
 
                 ccohort%seed_prod    = rio_seed_prod_co(io_idx_co)

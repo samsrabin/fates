@@ -16,6 +16,10 @@ module EDMainMod
   use FatesInterfaceTypesMod        , only : hlm_current_day
   use FatesInterfaceTypesMod        , only : hlm_use_planthydro
   use FatesInterfaceTypesMod        , only : hlm_use_moss
+  use FatesInterfaceTypesMod        , only : hlm_moss_stress_turnover_max
+  use FatesInterfaceTypesMod        , only : hlm_moss_stress_onset_days
+  use FatesInterfaceTypesMod        , only : hlm_moss_stress_peak_days
+  use FatesInterfaceTypesMod        , only : hlm_moss_stress_end_days
   use FatesInterfaceTypesMod        , only : hlm_parteh_mode
   use FatesInterfaceTypesMod        , only : hlm_use_cohort_age_tracking
   use FatesInterfaceTypesMod        , only : hlm_reference_date
@@ -112,6 +116,8 @@ module EDMainMod
   use EDPftvarcon,            only : EDPftvarcon_inst
   use FatesHistoryInterfaceMod, only : fates_hist
   use FatesLandUseChangeMod,  only: FatesGrazing
+  use FatesMossGrowthMod,     only : MossStressDays
+  use FatesMossGrowthMod,     only : MossStressTurnoverRate
 
   ! CIME Globals
   use shr_log_mod         , only : errMsg => shr_log_errMsg
@@ -389,6 +395,10 @@ contains
                                       ! a lowered damage state. This cohort should bypass several calculations
                                       ! because it inherited them (such as daily carbon balance)
     real(r8) :: target_leaf_c
+    real(r8) :: extra_leaf_turnover   ! moss daily leaf loss on top of leaf longevity [1/day]
+    real(r8) :: moss_stress_rate      ! moss daily leaf loss to carbon stress [1/day]
+    real(r8) :: moss_leaf_c           ! moss leaf carbon entering turnover [kgC/plant]
+    real(r8) :: leaf_turnover_c0      ! leaf turnover recorded before today's maintenance turnover [kgC/plant]
     real(r8) :: current_fates_landuse_state_vector(n_landuse_cats)
 
     real(r8) :: harvestable_forest_c(hlm_num_lu_harvest_cats)
@@ -566,7 +576,35 @@ contains
                 is_drought = .true.
              end if
 
-             call PRTMaintTurnover(currentCohort%prt,ft, currentCohort%canopy_layer,is_drought)
+             if (prt_params%vascular(ft) == ifalse) then
+
+                ! Moss loses extra leaf once its NPP has been at or below zero for long
+                ! enough. Today's NPP is known by now and counts toward the run, and the
+                ! leaf the loss acts on is the leaf after grazing.
+                currentCohort%d_cum = MossStressDays(currentCohort%d_cum, currentCohort%npp_acc)
+                moss_stress_rate = MossStressTurnoverRate(currentCohort%d_cum, &
+                     hlm_moss_stress_onset_days, hlm_moss_stress_peak_days, &
+                     hlm_moss_stress_end_days, hlm_moss_stress_turnover_max)
+                extra_leaf_turnover = moss_stress_rate
+
+                moss_leaf_c = currentCohort%prt%GetState(leaf_organ, carbon12_element)
+                currentCohort%moss_stress_turnover = moss_stress_rate * moss_leaf_c
+                leaf_turnover_c0 = currentCohort%prt%GetTurnover(leaf_organ, carbon12_element)
+
+                call PRTMaintTurnover(currentCohort%prt,ft, currentCohort%canopy_layer,is_drought, &
+                     extra_leaf_turnover=extra_leaf_turnover)
+
+                ! The leaf turnover slot holds every leaf loss together, so the longevity
+                ! part is what remains after the extra fraction is taken out. That can come
+                ! out below zero by rounding where longevity removes nothing, or where the
+                ! leaf floor cut the day's loss short.
+                currentCohort%moss_longevity_turnover = max(0._r8, &
+                     currentCohort%prt%GetTurnover(leaf_organ, carbon12_element) - leaf_turnover_c0 - &
+                     extra_leaf_turnover * moss_leaf_c)
+
+             else
+                call PRTMaintTurnover(currentCohort%prt,ft, currentCohort%canopy_layer,is_drought)
+             end if
              
              ! -----------------------------------------------------------------------------------
              ! Call the routine that advances leaves in age.

@@ -243,6 +243,18 @@ module FatesInterfaceTypesMod
                                                                     !  respiration by the moss wetness scaler
                                                                     !  1 = TRUE, 0 = FALSE
 
+  real(r8), public ::  hlm_moss_stress_turnover_max                 !  Peak daily fraction of leaf a moss cohort
+                                                                    !  loses to prolonged carbon stress [1/day]
+
+  real(r8), public ::  hlm_moss_stress_onset_days                   !  Consecutive days of NPP at or below 0 up to
+                                                                    !  which moss loses no leaf to stress [days]
+
+  real(r8), public ::  hlm_moss_stress_peak_days                    !  Consecutive days of NPP at or below 0 at
+                                                                    !  which moss stress leaf loss peaks [days]
+
+  real(r8), public ::  hlm_moss_stress_end_days                     !  Consecutive days of NPP at or below 0 from
+                                                                    !  which moss loses no more leaf to stress [days]
+
   !  Note: the host setting that floors the moss water-film factor is NOT here. It is
   !  consumed only by LeafBiophysicsMod, which is deliberately buildable standalone and
   !  therefore must not use-associate this module, so it lands on lb_params instead --

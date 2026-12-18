@@ -25,6 +25,7 @@ module PRTLossFluxesMod
   use FatesConstantsMod, only : calloc_abs_error
   use FatesConstantsMod, only : itrue
   use FatesConstantsMod, only : ievergreen
+  use FatesConstantsMod, only : moss_leaf_floor
   use FatesGlobals     , only : endrun => fates_endrun
   use FatesGlobals     , only : fates_log 
   use shr_log_mod      , only : errMsg => shr_log_errMsg
@@ -696,6 +697,7 @@ contains
       real(r8) :: retrans_frac     ! A temp for the retranslocated fraction
       real(r8) :: retrans_mass     ! The mass re-translocated [kg]
       real(r8) :: leaf_long        ! Leaf lifespan [years], either canopy or understory
+      logical  :: leaf_to_floor    ! Whether this leaf position is capped at moss_leaf_floor
       
       ! A temp for the actual turnover removed from pool
       real(r8), dimension(num_organ_types) :: base_turnover   
@@ -773,6 +775,12 @@ contains
       else
          base_turnover(leaf_organ) = 0.0_r8
       endif
+
+      ! The extra leaf loss is added outside the longevity test above, so that it still
+      ! applies where the longevity in use (e.g., the understory one) is zero.
+      if (present(extra_leaf_turnover)) then
+         base_turnover(leaf_organ) = base_turnover(leaf_organ) + extra_leaf_turnover
+      end if
       
       base_turnover(repro_organ)  = 0.0_r8
 
@@ -840,11 +848,29 @@ contains
             
             turnover_mass = (1.0_r8 - retrans_frac) * base_turnover(organ_id) * prt%variables(i_var)%val(i_pos)
 
+            ! With an extra leaf loss (passed only for moss), leaf never goes below
+            ! moss_leaf_floor: moss dbh follows leaf, and leaf at zero would make it zero.
+            ! Leaf already at or below the floor loses nothing. The floor is a carbon
+            ! mass; moss is refused at startup under CNP, so only carbon reaches here.
+            leaf_to_floor = .false.
+            if (present(extra_leaf_turnover) .and. organ_id == leaf_organ) then
+               if (turnover_mass >= prt%variables(i_var)%val(i_pos) - moss_leaf_floor) then
+                  turnover_mass = max(0.0_r8, prt%variables(i_var)%val(i_pos) - moss_leaf_floor)
+                  leaf_to_floor = prt%variables(i_var)%val(i_pos) > moss_leaf_floor
+               end if
+            end if
+
             ! Remove mass from turnover from the organ of interest
             
             prt%variables(i_var)%turnover(i_pos) = prt%variables(i_var)%turnover(i_pos) + turnover_mass
             
             prt%variables(i_var)%val(i_pos)      = prt%variables(i_var)%val(i_pos)      - turnover_mass
+
+            ! Where the floor binds, set leaf to it rather than trusting the subtraction
+            ! to land on it exactly
+            if (leaf_to_floor) then
+               prt%variables(i_var)%val(i_pos) = moss_leaf_floor
+            end if
 
             ! If any mass is re-absorbed, send it to storage
             
