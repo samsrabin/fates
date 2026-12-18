@@ -1329,7 +1329,7 @@ contains
        ! Target leaf biomass according to allometry, trimming and phenology
        call bleaf(dbh,ipft,icrowndamage, canopy_trim, elongf_leaf, target_leaf_c)
 
-       if( prt_params%vascular(ipft) == ifalse ) then
+       if( prt_params%woody(ipft) == ifalse ) then
 
           ! Moss dbh is mat height, and moss leaf biomass is that of a mat of that
           ! height, so dbh follows leaf down as well as up. Stepping down here, after
