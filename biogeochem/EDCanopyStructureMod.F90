@@ -1693,7 +1693,7 @@ contains
     do while (associated(currentCohort))
        if (currentCohort%canopy_layer .eq. layer_index) then
           dbh = currentCohort%dbh
-          call carea_allom(dbh,1._r8,site_spread, &
+          call carea_allom(dbh,currentCohort%n,site_spread, &
                currentCohort%pft,currentCohort%crowndamage,c_area)
           layer_area = layer_area + c_area
        end if
