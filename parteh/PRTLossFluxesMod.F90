@@ -629,7 +629,7 @@ contains
 
    ! ====================================================================================
    
-   subroutine PRTMaintTurnover(prt,ipft,icanlayer,is_drought)
+   subroutine PRTMaintTurnover(prt,ipft,icanlayer,is_drought,extra_leaf_turnover)
       
       ! ---------------------------------------------------------------------------------
       ! Generic subroutine (wrapper) calling specialized routines handling
@@ -640,8 +640,10 @@ contains
       integer,intent(in)  :: icanlayer
       logical,intent(in)  :: is_drought  ! Is this plant/cohort operating in a drought
                                          ! stress context?
+      real(r8), intent(in), optional :: extra_leaf_turnover ! daily fraction of leaf lost on top of
+                                                            ! leaf longevity [1/day]
       
-      call MaintTurnoverSimpleRetranslocation(prt,ipft,icanlayer,is_drought)
+      call MaintTurnoverSimpleRetranslocation(prt,ipft,icanlayer,is_drought,extra_leaf_turnover)
       
       
       return
@@ -649,7 +651,7 @@ contains
 
    ! ===================================================================================
    
-   subroutine MaintTurnoverSimpleRetranslocation(prt,ipft,icanlayer,is_drought)
+   subroutine MaintTurnoverSimpleRetranslocation(prt,ipft,icanlayer,is_drought,extra_leaf_turnover)
 
       ! ---------------------------------------------------------------------------------
       ! This subroutine removes biomass from all applicable pools due to 
@@ -673,6 +675,8 @@ contains
       integer, intent(in)  :: icanlayer
       logical, intent(in)  :: is_drought   ! Is this plant/cohort operating in a drought
                                            ! stress context?
+      real(r8), intent(in), optional :: extra_leaf_turnover ! daily fraction of leaf lost on top of
+                                                            ! leaf longevity [1/day]
       
       integer  :: i_var            ! the variable index
       integer  :: element_id       ! the element associated w/ each variable

@@ -8,6 +8,7 @@ list(APPEND fates_sources
   FatesPatchMod.F90
   EDPhysiologyMod.F90
   FatesLandUseChangeMod.F90
+  FatesMossGrowthMod.F90
   EDCanopyStructureMod.F90
   EDPatchDynamicsMod.F90
   EDLoggingMortalityMod.F90
