@@ -165,6 +165,7 @@ contains
     ! Moss loses extra leaf once its NPP has been at or below zero for long
     ! enough. Today's NPP is known by now and counts toward the run, and the
     ! leaf the loss acts on is the leaf after grazing.
+    currentCohort%d_cum = MossStressDays(currentCohort%d_cum, currentCohort%npp_acc)
     moss_stress_rate = MossStressTurnoverRate(currentCohort%d_cum, &
          stress_onset_days, stress_peak_days, &
          stress_end_days, stress_turnover_max)
