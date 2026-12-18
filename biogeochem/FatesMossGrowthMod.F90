@@ -64,7 +64,7 @@ contains
     ! over a long stress run. Excluding both ends from the ramps means neither divides
     ! by zero when dm equals d0 or df equals dm.
     rate = 0._r8
-    if (d_cum > d0 .and. d_cum < df) then
+    if (.true.) then
        if (d_cum <= dm) then
           rate = k_l_max * (d_cum - d0) / (dm - d0)
        else
