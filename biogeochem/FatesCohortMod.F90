@@ -833,7 +833,6 @@ module FatesCohortMod
       copyCohort%moss_stress_turnover    = this%moss_stress_turnover
       copyCohort%moss_longevity_turnover = this%moss_longevity_turnover
       copyCohort%moss_selfshade_turnover = this%moss_selfshade_turnover
-      copyCohort%moss_selfshade_lai      = this%moss_selfshade_lai
 
       ! HYDRAULICS
       if (hlm_use_planthydro .eq. itrue) then
