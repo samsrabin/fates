@@ -82,7 +82,7 @@ module test_MossDbhCorrection
   real(r8), parameter :: elongf_full = 1.0_r8
 
   ! dbh every dbh-correction test starts from [cm]; on the moss identity it holds
-  ! 7.5e-4 kgC of leaf
+  ! 7.5e-4 kgC of leaf at the parameter file's current d2bl1/c2b
   real(r8), parameter :: dbh_start = 3.0_r8
 
   ! Leaf as a fraction of the leaf target at dbh_start, below and above it. Different
@@ -97,12 +97,19 @@ module test_MossDbhCorrection
   real(r8), parameter :: tolerance_fraction = 0.5_r8
 
   ! Moss dbh at the start of the full-day test [cm]; on the identity it holds 5e-4 kgC
-  ! of leaf. Large enough that a day of leaf turnover, and so the error that refilling
+  ! of leaf at the parameter file's current d2bl1/c2b. Large enough that a day of leaf turnover, and so the error that refilling
   ! it before the day's growth would make, is many times calloc_abs_error.
   real(r8), parameter :: dbh_day = 2.0_r8
 
   ! The full-day test's daily NPP, as a fraction of the starting leaf
   real(r8), parameter :: npp_fraction = 0.1_r8
+
+  ! Smallest multiple of calloc_abs_error the full-day test accepts for the miss its
+  ! leaf and reproduction assertions exist to catch, fates_recruit_seed_alloc_mature
+  ! times the day's leaf turnover. Those assertions are checked to calloc_abs_error, so
+  ! a smaller miss would pass unseen; a margin of ten keeps the red from resting on a
+  ! miss that only just clears the tolerance.
+  real(r8), parameter :: min_miss_over_tolerance = 10.0_r8
 
   ! Relative tolerance on dbh, height and their changes. Each is a few roundings of
   ! numbers of order the dbh, so this is about four orders of magnitude above
@@ -274,7 +281,7 @@ contains
     ! Moss at dbh 3 cm with leaf at 130% of the target there. dbh must end at
     ! leaf/(d2bl1/c2b), 3.9 cm, to a relative 1e-12; an iterative search that stops once
     ! the leaf gap is below calloc_abs_error leaves dbh short by up to calloc_abs_error
-    ! over d2bl1/c2b, about 4e-6 cm here, far outside that. Height and the reported
+    ! over d2bl1/c2b, about 4e-6 cm at the parameter file's current values, far outside that. Height and the reported
     ! changes are checked as in correctDbh_mossLeafBelowTarget_stepsDown, whose
     ! description says why damage, trim and elongation are held at their identity.
     class(TestMossDbhCorrection), intent(inout) :: this
@@ -323,7 +330,7 @@ contains
     !
     ! Moss at dbh 3 cm with leaf at the target there plus half of calloc_abs_error. dbh
     ! and height must come out exactly as they went in, and delta_dbh and delta_height
-    ! must be exactly zero. Stepping dbh onto this leaf would move it by about 2e-6 cm.
+    ! must be exactly zero. Stepping dbh onto this leaf would move it by about 2e-6 cm at the parameter file's current d2bl1/c2b.
     ! The twin is correctDbh_mossLeafWithinToleranceBelow_unchanged: the same dbh and
     ! the same distance from the target, on the other side of it.
     class(TestMossDbhCorrection), intent(inout) :: this
@@ -359,7 +366,7 @@ contains
     !
     ! Moss at dbh 3 cm with leaf at the target there minus half of calloc_abs_error. dbh
     ! and height must come out exactly as they went in, and delta_dbh and delta_height
-    ! must be exactly zero. Stepping dbh onto this leaf would move it by about 2e-6 cm.
+    ! must be exactly zero. Stepping dbh onto this leaf would move it by about 2e-6 cm at the parameter file's current d2bl1/c2b.
     ! The twin is correctDbh_mossLeafWithinToleranceAbove_unchanged: the same dbh and
     ! the same distance from the target, on the other side of it.
     class(TestMossDbhCorrection), intent(inout) :: this
@@ -483,7 +490,7 @@ contains
     ! proportions, measured from the leaf turnover left, and end the day on the
     ! leaf-dbh identity.
     !
-    ! Moss at dbh 2 cm on the identity (leaf 5e-4 kgC), every other pool zero, and an
+    ! Moss at dbh 2 cm on the identity (leaf 5e-4 kgC at the parameter file's current d2bl1/c2b), every other pool zero, and an
     ! NPP of a tenth of the leaf. The day runs as the model runs it: PRTMaintTurnover
     ! (the moss leaf longevity removes a day's leaf), EvaluateAndCorrectDBH, then the
     ! three phases of DailyPRT. Leaf must end at its value after turnover plus
@@ -493,11 +500,15 @@ contains
     ! after turnover, the leaf it lost would be refilled from the NPP before the day's
     ! growth was split, so leaf would end high and reproduction low, each by
     ! fates_recruit_seed_alloc_mature of the day's turnover, about 45 times
-    ! calloc_abs_error at this size.
+    ! calloc_abs_error at this size and the parameter file's current values.
     !
     ! The preconditions check what the expected split relies on: moss gets no
     ! turnover-replacement priority, no reproduction below maturity, which this cohort is
-    ! above, and no target in any pool but leaf; and turnover does remove leaf.
+    ! above, and no target in any pool but leaf; and turnover does remove leaf. The
+    ! last precondition checks that the miss described above is more than
+    ! min_miss_over_tolerance times calloc_abs_error, so that a change to the moss leaf
+    ! longevity, d2bl1/c2b, or fates_recruit_seed_alloc_mature cannot leave the leaf and
+    ! reproduction assertions blind to it.
     class(TestMossDbhCorrection), intent(inout) :: this
 
     real(r8) :: leaf_per_dbh     ! moss leaf per cm of dbh, d2bl1/c2b [kgC/cm]
@@ -507,6 +518,7 @@ contains
     real(r8) :: leaf_turned      ! leaf after turnover [kgC]
     real(r8) :: repro_start      ! reproduction after turnover [kgC]
     real(r8) :: repro_fraction   ! moss share of growth carbon sent to reproduction [kgC/kgC]
+    real(r8) :: miss             ! leaf and reproduction error if the day's turnover were refilled before the split [kgC]
     real(r8) :: leaf_end         ! leaf at the end of the day [kgC]
     real(r8) :: repro_end        ! reproduction at the end of the day [kgC]
     real(r8) :: delta_dbh        ! change in dbh EvaluateAndCorrectDBH reports [cm]
@@ -537,6 +549,8 @@ contains
     leaf_turned = this%cohort%prt%GetState(leaf_organ, carbon12_element)
     repro_start = this%cohort%prt%GetState(repro_organ, carbon12_element)
     @assertLessThan(leaf_turned, leaf_start, message="precondition: turnover removes moss leaf")
+    miss = repro_fraction*(leaf_start - leaf_turned)
+    @assertGreaterThan(miss, min_miss_over_tolerance*calloc_abs_error, message="precondition: a refilled day's turnover would miss by well over calloc_abs_error")
 
     call EvaluateAndCorrectDBH(this%cohort, delta_dbh, delta_height)
     call this%cohort%prt%DailyPRT(phase=1)
