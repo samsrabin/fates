@@ -17,7 +17,9 @@ module test_MossRecruitCap
   !   the ways a layer sum can go wrong changes the answer (see BuildLayeredPatch).
   !
   !   setUp writes the crown-area allometry of the moss column and of one woody column,
-  !   so the expected crown areas below follow from this file alone; InitMossOverlayGlobals
+  !   so the expected crown areas below follow from this file, except for the damaged
+  !   cohort's crown loss, which is the parameter file's damage bin edge (80%) and to
+  !   which the 14.55 precondition in the layer-sum test is tied. InitMossOverlayGlobals
   !   restores prt_params from the parameter file at the start of every suite's setUp.
   !
   use FatesConstantsMod,      only : r8 => fates_r8
@@ -94,7 +96,6 @@ module test_MossRecruitCap
   ! (0.25), at spread 1 (0.75), and with spread and one less spread swapped (0.625).
   ! The factories build cohorts at spread 0, so stored c_area cannot match it either.
   real(r8), parameter :: site_spread = 0.25_r8
-  real(r8), parameter :: woody_coef_at_spread = 0.375_r8
 
   ! Canopy layers: the layer summed, and the other layer of a two-layer patch
   integer, parameter :: target_layer = 2
@@ -173,8 +174,8 @@ contains
     !
     ! Builds a patch with the five cohorts declared above, inserted in ascending height
     ! with their stored c_area overwritten by the stale values. Crown areas at
-    ! site_spread, with damage factor f = 1 - (the damaged class's crown loss), 0.2 in
-    ! the parameter file:
+    ! site_spread, with damage factor f = 1 - (the damaged class's crown loss); the crown
+    ! loss is 0.8 in the parameter file (its damage bin edge is 80%), so f = 0.2:
     !
     !   cohort  layer   PFT    dbh  n   damage  crown area [m2]
     !   1       target  moss    2   24  no      0.0625*24       =  1.5
