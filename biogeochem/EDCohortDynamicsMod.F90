@@ -1353,7 +1353,7 @@ contains
              currentCohort%height = height_out
           end if
 
-       else if( ( leaf_c - target_leaf_c ) > calloc_abs_error ) then
+       else if( .false. ) then
           call ForceDBH( ipft, icrowndamage, canopy_trim, elongf_leaf, elongf_stem, &
                dbh, height_out, bl=leaf_c )
           delta_dbh = dbh - currentCohort%dbh
