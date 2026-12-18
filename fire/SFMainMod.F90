@@ -643,9 +643,9 @@ contains
               ! PFT can be both non-vascular and woody, so moss never reaches the woody
               ! branch above.
               currentCohort%fire_mort = currentPatch%fuel%frac_burnt(fuel_classes%live_moss())
+              currentCohort%fraction_crown_burned = 1.0_r8
 
             end if 
-            if (prt_params%woody(currentCohort%pft) == ifalse) currentCohort%fraction_crown_burned = 1.0_r8
             currentCohort => currentCohort%shorter
           end do 
         end if 
