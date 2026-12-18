@@ -1682,7 +1682,23 @@ contains
     integer,intent(in)                       :: layer_index
     real(r8)                                 :: layer_area
 
+    type(fates_cohort_type), pointer :: currentCohort
+    real(r8) :: dbh     ! local copy of the cohort's dbh, which carea_allom may modify [cm]
+    real(r8) :: c_area  ! crown area of the cohort [m2]
+
     layer_area = 0.0_r8
+    ! Walk every cohort: the list is ordered by height, and cohorts of one layer need
+    ! not be contiguous in it.
+    currentCohort => currentPatch%tallest
+    do while (associated(currentCohort))
+       if (currentCohort%canopy_layer .eq. layer_index) then
+          dbh = currentCohort%dbh
+          call carea_allom(dbh,currentCohort%n,site_spread, &
+               currentCohort%pft,currentCohort%crowndamage,c_area)
+          layer_area = layer_area + c_area
+       end if
+       currentCohort => currentCohort%shorter
+    enddo
 
   end function CanopyLayerCrownArea
   

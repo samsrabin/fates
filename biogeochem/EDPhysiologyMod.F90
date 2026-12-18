@@ -114,6 +114,8 @@ module EDPhysiologyMod
   use FatesAllometryMod  , only : bstore_allom
   use FatesAllometryMod  , only : bbgw_allom
   use FatesAllometryMod  , only : carea_allom
+  use EDCanopyStructureMod, only : CanopyLayerCrownArea
+  use FatesMossGrowthMod , only : MossRecruitCap
   use FatesAllometryMod  , only : CheckIntegratedAllometries
   use FatesAllometryMod, only : set_root_fraction
   use PRTGenericMod, only : prt_carbon_allom_hyp
@@ -2530,6 +2532,8 @@ contains
       integer, parameter                :: recruitstatus = 1  ! whether the newly created cohorts are recruited or initialized
       integer                           :: ilayer_seedling_root ! the soil layer at seedling rooting depth
       logical                           :: use_this_pft         ! logical flag for whether or not to allow a given PFT to recruit
+      real(r8)                          :: open_area          ! area of the canopy layer recruits enter not covered by crowns [m2]
+      real(r8)                          :: carea_recruit      ! crown area of one recruit [m2/plant]
       !---------------------------------------------------------------------------
 
       do ft = 1, numpft
@@ -2699,6 +2703,24 @@ contains
                cohort_n = currentPatch%area*EDPftvarcon_inst%prescribed_recruitment(ft) *  &
                   hlm_freq_day
             endif if_not_prescribed
+
+            ! Moss cover grows only through recruitment, so limit moss recruits to the
+            ! number whose crowns fit in the open area of the canopy layer they enter.
+            ! The layer's capacity is the patch area, the capacity canopy_structure
+            ! fills layers to, since no fraction of a layer is held open. Under full
+            ! competition the layer's crowns include recruits made earlier in this call.
+            !
+            ! Only the seed mass for the recruits actually made is drawn below. Whatever
+            ! the cap leaves stays in the germinated seed pool and decays to litter
+            ! there as any unrecruited seed does. With prescribed physiology and a
+            ! prescribed recruitment rate, by contrast, the whole germinated pool is
+            ! sent out whenever a cohort is made, so there the cap leaves no seed behind.
+            if (prt_params%vascular(ft) == ifalse) then
+               open_area = currentPatch%area - &
+                    CanopyLayerCrownArea(currentPatch, currentSite%spread, currentPatch%NCL_p)
+               call carea_allom(dbh, 1.0_r8, currentSite%spread, ft, crowndamage, carea_recruit)
+               cohort_n = min(cohort_n, MossRecruitCap(open_area, carea_recruit))
+            end if
 
             ! Only bother allocating a new cohort if there is a reasonable amount of it
             any_recruits: if (cohort_n > min_n_safemath) then

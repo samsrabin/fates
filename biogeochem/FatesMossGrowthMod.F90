@@ -228,7 +228,13 @@ contains
     ! RESULT:
     real(r8) :: n_max                        ! maximum number of recruits [plants]
 
-    n_max = 0._r8
+    ! The open area is negative when the crowns already in the layer overfill it; that
+    ! must allow no recruits rather than a negative number of them.
+    if (open_area <= 0._r8) then
+       n_max = 0._r8
+    else
+       n_max = open_area / carea_per_plant
+    end if
 
   end function MossRecruitCap
 
