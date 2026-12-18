@@ -1724,8 +1724,10 @@ contains
 
     if (prt_params%woody(pft) == itrue) then
        leaf_burn_frac = fraction_crown_burned
-    else
+    else if (prt_params%vascular(pft) == ifalse) then
        leaf_burn_frac = 0.0_r8
+    else
+       leaf_burn_frac = frac_burnt(fuel_classes%live_grass())
     end if
 
   end function SurvivorLeafBurnFrac
