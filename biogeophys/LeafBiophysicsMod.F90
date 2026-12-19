@@ -243,8 +243,9 @@ module LeafBiophysicsMod
                                                                   ! the standalone harness never touches it.
      ! a1 and b1 below shape the VPD factor of Druel et al.'s (2017) non-vascular conductance
      ! (their Eq. 2; see MossDruelConductance). The host's defaults are a1 = 0.85, ORCHIDEE's
-     ! default, and b1 = 0.41 kPa-1, the value the authors confirmed their runs used
-     ! (personal communication from the authors, 2026). In their account, their optimization
+     ! default, and b1 = 0.41 kPa-1, the value in Druel et al.'s (2017) Table 2 and in a run configuration from that
+     ! work that A. Druel shared, probably slightly later than the paper's (personal communication, 2026).
+     ! In their account, their optimization
      ! raised both g0 and b1, the larger b1 lowering fvpd and so VPD's influence on
      ! conductance. What Eq. 2 does: fvpd at zero VPD is a1/(1-a1) whatever b1 is, and a
      ! larger b1 makes fvpd fall further as VPD rises, reaching 0 at VPD = a1/b1. Where total
