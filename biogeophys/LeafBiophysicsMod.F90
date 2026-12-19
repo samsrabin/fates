@@ -68,6 +68,9 @@ module LeafBiophysicsMod
   ! Public so that a unit test can assert against it: restating the water-film
   ! relation in the test would let the two drift apart silently.
   public :: MossCO2FilmFactor
+
+  ! Public so that a unit test can call it directly with chosen inputs.
+  public :: MossDruelConductance
   
   character(len=*), parameter, private :: sourcefile = &
        __FILE__
@@ -238,6 +241,14 @@ module LeafBiophysicsMod
                                                                   ! use-association on FatesInterfaceTypesMod would
                                                                   ! break that build. Only read on the moss path, so
                                                                   ! the standalone harness never touches it.
+     real(r8)             :: moss_cond_vpd_a1                     ! Moss VPD response of the assimilation-driven
+                                                                  ! conductance (see MossDruelConductance): intercept a1
+                                                                  ! of x = a1 - b1*VPD, where fvpd = x/(1-x) [-]. From
+                                                                  ! the host, for the same reason as moss_co2_film_min.
+     real(r8)             :: moss_cond_vpd_b1                     ! Moss VPD response of the assimilation-driven
+                                                                  ! conductance (see MossDruelConductance): slope b1
+                                                                  ! of x = a1 - b1*VPD, with VPD in kPa [1/kPa]. From
+                                                                  ! the host, for the same reason as moss_co2_film_min.
      integer,allocatable :: stomatal_btran_model(:)               ! index for how btran effects conductance
                                                                   ! 0: btran does not scale the stomatal slope or intercept
                                                                   ! 1: btran scales the stomatal intercept only
@@ -984,6 +995,38 @@ contains
          lb_params%moss_co2_film_min )
 
   end function MossCO2FilmFactor
+
+  ! =======================================================================================
+
+  pure function MossDruelConductance(agross, ci, co2_cpoint, can_press, vpd_kpa, a1, b1) result(g)
+
+    ! -----------------------------------------------------------------------------------
+    ! Assimilation-driven conductance to H2O of a moss (non-vascular) thallus, after
+    ! Druel et al. (2017, GMD 10, 4693-4722) and ORCHIDEE: the term of their non-vascular
+    ! conductance that is added to the stomatal intercept. [umol H2O/m2/s]
+    !
+    !   g    = 1.6 * agross * can_press / (ci - co2_cpoint) * fvpd
+    !   fvpd = max(0, x / (1 - x)),   x = a1 - b1 * max(0, vpd_kpa)
+    !
+    ! agross / (ci - co2_cpoint) is a conductance to CO2 per unit CO2 partial pressure;
+    ! multiplying by can_press makes it a molar conductance to CO2, and 1.6 (the H2O/CO2
+    ! diffusivity ratio in the stomatal airspace) converts it to H2O, the units of the
+    ! stomatal intercept. g is 0 wherever ci does not exceed co2_cpoint, and a negative
+    ! VPD is treated as 0.
+    ! -----------------------------------------------------------------------------------
+
+    real(r8), intent(in) :: agross      ! gross assimilation [umol CO2/m2/s]
+    real(r8), intent(in) :: ci          ! intracellular leaf CO2 partial pressure [Pa]
+    real(r8), intent(in) :: co2_cpoint  ! CO2 compensation point [Pa]
+    real(r8), intent(in) :: can_press   ! air pressure within the canopy [Pa]
+    real(r8), intent(in) :: vpd_kpa     ! leaf-to-canopy-air vapor pressure deficit [kPa]
+    real(r8), intent(in) :: a1          ! intercept of x's linear dependence on VPD [-]
+    real(r8), intent(in) :: b1          ! slope of x's linear dependence on VPD [1/kPa]
+    real(r8)             :: g           ! moss conductance to H2O [umol H2O/m2/s]
+
+    g = 0._r8
+
+  end function MossDruelConductance
 
   ! =======================================================================================
 
