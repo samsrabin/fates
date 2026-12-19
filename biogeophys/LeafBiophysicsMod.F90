@@ -1050,7 +1050,7 @@ contains
 
     ! x, and so x/(1-x), turns negative once VPD exceeds a1/b1; clamp fvpd at 0 there.
     ! Druel's ORCHIDEE apparently didn't have this even though it was apparently a risk
-    fvpd = max(0._r8, x / (1._r8 - x))
+    fvpd = x / (1._r8 - x)
 
     g = h2o_co2_stoma_diffuse_ratio * agross * can_press / (ci - co2_cpoint) * fvpd
 
