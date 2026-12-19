@@ -13,12 +13,14 @@ module MossOverlayFixtureMod
   !
   !   The suites share every module variable, so the first call also takes a snapshot,
   !   and every later call restores it before returning. The snapshot covers prt_params
-  !   (as read from the file), EDPftvarcon_inst%trim_limit (as read from the file), and
+  !   (as read from the file), EDPftvarcon_inst%trim_limit (as read from the file), lb_params
+  !   (as the file leaves it: the file sets none of its host-set scalars, so a suite that
+  !   reads one sets it in setUp), and
   !   the host-model switches the suites set:
   !   hlm_parteh_mode, hlm_use_moss, hlm_nu_com, hlm_use_planthydro, hlm_use_sp,
   !   hlm_use_tree_damage, hlm_use_nocomp, hlm_use_fixed_biogeog and
   !   hlm_use_inventory_init. Nothing else is reset: in particular not the rest of
-  !   EDPftvarcon_inst, lb_params or the other parameter structures, which no suite
+  !   EDPftvarcon_inst or the other parameter structures, which no suite
   !   overrides. A suite
   !   that starts overriding anything outside the snapshot must add it here. Each
   !   suite's setUp calls InitMossOverlayGlobals first and then writes every override
@@ -32,6 +34,8 @@ module MossOverlayFixtureMod
   use PRTParametersMod,            only : prt_params
   use PRTParametersMod,            only : prt_param_type
   use EDPftvarcon,                 only : EDPftvarcon_inst
+  use LeafBiophysicsMod,           only : lb_params
+  use LeafBiophysicsMod,           only : leafbiophys_params_type
   use EDParamsMod,                 only : ED_val_history_sizeclass_bin_edges
   use EDParamsMod,                 only : ED_val_history_ageclass_bin_edges
   use FatesInterfaceTypesMod,      only : numpft
@@ -59,6 +63,9 @@ module MossOverlayFixtureMod
   ! prt_param_type has only allocatable components, so assignment is a deep copy.
   type(prt_param_type), save :: prt_params_snapshot
   real(r8), allocatable, save :: trim_limit_snapshot(:) ! [1:numpft]
+  ! leafbiophys_params_type's array components are all allocatable, so assignment is a
+  ! deep copy here too.
+  type(leafbiophys_params_type), save :: lb_params_snapshot
   integer, save :: parteh_mode_snapshot
   integer, save :: use_moss_snapshot
   character(len=len(hlm_nu_com)), save :: nu_com_snapshot
@@ -110,11 +117,12 @@ contains
 
   subroutine TakeSnapshot()
     !
-    ! Records prt_params, trim_limit, and the host-model switches listed in the module
+    ! Records prt_params, trim_limit, lb_params, and the host-model switches listed in the module
     ! header.
     !
     prt_params_snapshot = prt_params
     trim_limit_snapshot = EDPftvarcon_inst%trim_limit
+    lb_params_snapshot = lb_params
     parteh_mode_snapshot = hlm_parteh_mode
     use_moss_snapshot = hlm_use_moss
     nu_com_snapshot = hlm_nu_com
@@ -135,6 +143,7 @@ contains
     !
     prt_params = prt_params_snapshot
     EDPftvarcon_inst%trim_limit = trim_limit_snapshot
+    lb_params = lb_params_snapshot
     hlm_parteh_mode = parteh_mode_snapshot
     hlm_use_moss = use_moss_snapshot
     hlm_nu_com = nu_com_snapshot
