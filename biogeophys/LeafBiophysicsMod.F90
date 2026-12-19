@@ -1046,7 +1046,7 @@ contains
     ! The host's canopy-air vapor pressure is not capped at saturation, so VPD can be
     ! negative; it is clamped at 0, which, with the host's requirement b1 >= 0, keeps x at or below a1. The host requires a1 < 1,
     ! so 1 - x is positive.
-    x = a1 - b1 * vpd_kpa
+    x = a1 - b1 * max(0._r8, vpd_kpa)
 
     ! x, and so x/(1-x), turns negative once VPD exceeds a1/b1; clamp fvpd at 0 there.
     ! Druel's ORCHIDEE apparently didn't have this even though it was apparently a risk
