@@ -1017,7 +1017,7 @@ contains
     !   g    = 1.6 * agross * can_press / (ci - co2_cpoint) * fvpd
     !   fvpd = max(0, x / (1 - x)),   x = a1 - b1 * max(0, vpd_kpa)
     !
-    ! agross / (ci - co2_cpoint) is a conductance to CO2 per unit CO2 partial pressure;
+    ! agross / (ci - co2_cpoint) is a conductance to CO2 in partial-pressure units [umol CO2/m2/s/Pa];
     ! multiplying by can_press makes it a molar conductance to CO2, and 1.6 (the H2O/CO2
     ! diffusivity ratio in the stomatal airspace) converts it to H2O, the units of the
     ! stomatal intercept. g is 0 wherever ci does not exceed co2_cpoint, and a negative
@@ -1044,7 +1044,7 @@ contains
     if ( ci - co2_cpoint <= 0._r8 ) return
 
     ! The host's canopy-air vapor pressure is not capped at saturation, so VPD can be
-    ! negative; it is clamped at 0, which keeps x at or below a1. The host requires a1 < 1,
+    ! negative; it is clamped at 0, which, with the host's requirement b1 >= 0, keeps x at or below a1. The host requires a1 < 1,
     ! so 1 - x is positive.
     x = a1 - b1 * max(0._r8, vpd_kpa)
 
