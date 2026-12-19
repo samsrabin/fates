@@ -1683,6 +1683,10 @@ contains
     ! soil water). It is not scaled by btran: agross already carries the moss wetness
     ! scaler on photosynthetic capacity. VPD is passed in kPa, unclamped; the function
     ! clamps it at 0.
+    if ( is_moss ) then
+       gs = gs + MossDruelConductance(agross, ci, co2_cpoint, can_press, &
+            (veg_esat - can_vpress) * 1.e-3_r8, lb_params%moss_cond_vpd_a1, lb_params%moss_cond_vpd_b1)
+    end if
     
     ! $\Delta ^{13} C = \alpha_s + (b - \alpha_s) \cdot \frac{C_i}{C_a}$
     ! just hard code b and \alpha_s for now, might move to parameter set in future
