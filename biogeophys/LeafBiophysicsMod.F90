@@ -1041,7 +1041,7 @@ contains
     ! co2_cpoint while agross is positive. The term is 0 there rather than negative or
     ! infinite. This also covers agross = 0 at ci = co2_cpoint.
     g = 0._r8
-    if ( ci - co2_cpoint <= 0._r8 ) return
+    if ( ci - co2_cpoint == 0._r8 ) return
 
     ! The host's canopy-air vapor pressure is not capped at saturation, so VPD can be
     ! negative; it is clamped at 0, which keeps x at or below a1. The host requires a1 < 1,
