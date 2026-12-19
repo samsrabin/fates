@@ -314,12 +314,15 @@ MOSS_PFT_OVERRIDES = {
     # gs0 = max(gsmin0,lb_params%stomatal_intercept(ft)*btran) under the
     # inherited fates_leaf_stomatal_btran_model = 1 (the else branch,
     # gs0 = max(gsmin0,lb_params%stomatal_intercept(ft)), reads it
-    # without the btran factor). At zero it simply loses to the gsmin0
-    # floor, and that floor is what keeps the host's rssun/rssha finite:
-    # the if ( is_moss ) block in CiFunc sets gs = gs0. All three are
+    # without the btran factor). The two slopes are
     # zeroed so any stray use shows up as zero rather than as a
     # plausible number.
-    "fates_leaf_stomatal_intercept": 0.0,
+    #
+    # The intercept is Druel et al.'s (2017, GMD 10, 4693-4722, Table 2)
+    # non-vascular g0, 0.052 mol CO2 m-2 s-1 bar-1, converted to H2O
+    # (x 1.6) and to umol (x 1e6) at exactly 1 bar: 83,200 umol H2O
+    # m-2 s-1, rounded to Druel's two significant figures.
+    "fates_leaf_stomatal_intercept": 83000.0,
     "fates_leaf_stomatal_slope_ballberry": 0.0,
     "fates_leaf_stomatal_slope_medlyn": 0.0,
     # btran_on_ag_none (the parameter of that name declared in

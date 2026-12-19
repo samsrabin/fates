@@ -896,7 +896,7 @@
       "dims": ["fates_pft"],
       "long_name": "Minimum unstressed stomatal conductance for Ball-Berry model and Medlyn model",
       "units": "umol H2O/m**2/s",
-      "data": [10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 40000.0, 0.0]
+      "data": [10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 10000.0, 40000.0, 83000.0]
     },
     "fates_leaf_stomatal_slope_ballberry": {
       "dtype": "float",

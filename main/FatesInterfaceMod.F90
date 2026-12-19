@@ -1600,6 +1600,8 @@ contains
          ! On lb_params, not FatesInterfaceTypesMod, so that LeafBiophysicsMod stays
          ! buildable standalone; see its declaration for why.
          lb_params%moss_co2_film_min = unset_double
+         lb_params%moss_cond_vpd_a1 = unset_double
+         lb_params%moss_cond_vpd_b1 = unset_double
          hlm_use_inventory_init = unset_int
          hlm_inventory_ctrl_file = 'unset'
          hlm_hist_level_dynam = unset_int
@@ -1940,6 +1942,16 @@ contains
 
             if( abs(lb_params%moss_co2_film_min-unset_double)<1e-10 ) then
                write(fates_log(),*) 'FATES dimension/parameter unset: lb_params%moss_co2_film_min, exiting'
+               call endrun(msg=errMsg(sourcefile, __LINE__))
+            end if
+
+            if( abs(lb_params%moss_cond_vpd_a1-unset_double)<1e-10 ) then
+               write(fates_log(),*) 'FATES dimension/parameter unset: lb_params%moss_cond_vpd_a1, exiting'
+               call endrun(msg=errMsg(sourcefile, __LINE__))
+            end if
+
+            if( abs(lb_params%moss_cond_vpd_b1-unset_double)<1e-10 ) then
+               write(fates_log(),*) 'FATES dimension/parameter unset: lb_params%moss_cond_vpd_b1, exiting'
                call endrun(msg=errMsg(sourcefile, __LINE__))
             end if
 
@@ -2393,6 +2405,16 @@ contains
                lb_params%moss_co2_film_min = rval
                if (fates_global_verbose()) then
                   write(fates_log(),*) 'Transfering lb_params%moss_co2_film_min = ',rval,' to FATES'
+               end if
+            case ('moss_cond_vpd_a1')
+               lb_params%moss_cond_vpd_a1 = rval
+               if (fates_global_verbose()) then
+                  write(fates_log(),*) 'Transfering lb_params%moss_cond_vpd_a1 = ',rval,' to FATES'
+               end if
+            case ('moss_cond_vpd_b1')
+               lb_params%moss_cond_vpd_b1 = rval
+               if (fates_global_verbose()) then
+                  write(fates_log(),*) 'Transfering lb_params%moss_cond_vpd_b1 = ',rval,' to FATES'
                end if
             case default
                write(fates_log(),*) 'fates NL tag not recognized:',trim(tag)

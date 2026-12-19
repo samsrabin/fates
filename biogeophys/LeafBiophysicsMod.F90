@@ -241,6 +241,15 @@ module LeafBiophysicsMod
                                                                   ! use-association on FatesInterfaceTypesMod would
                                                                   ! break that build. Only read on the moss path, so
                                                                   ! the standalone harness never touches it.
+     ! a1 and b1 below shape the VPD factor of Druel et al.'s (2017) non-vascular conductance
+     ! (their Eq. 2; see MossDruelConductance). The host's defaults are a1 = 0.85, ORCHIDEE's
+     ! default, and b1 = 0.41 kPa-1, the value the authors confirmed their runs used
+     ! (personal communication from the authors, 2026). In their account, their optimization
+     ! raised both g0 and b1, the larger b1 lowering fvpd and so VPD's influence on
+     ! conductance. What Eq. 2 does: fvpd at zero VPD is a1/(1-a1) whatever b1 is, and a
+     ! larger b1 makes fvpd fall further as VPD rises, reaching 0 at VPD = a1/b1. Where total
+     ! moss conductance responds little to VPD, that comes from the large g0 (the stomatal
+     ! intercept), not from this term.
      real(r8)             :: moss_cond_vpd_a1                     ! Moss VPD response of the assimilation-driven
                                                                   ! conductance (see MossDruelConductance): intercept a1
                                                                   ! of x = a1 - b1*VPD, where fvpd = x/(1-x) [-]. From
@@ -1024,7 +1033,26 @@ contains
     real(r8), intent(in) :: b1          ! slope of x's linear dependence on VPD [1/kPa]
     real(r8)             :: g           ! moss conductance to H2O [umol H2O/m2/s]
 
+    real(r8) :: x     ! linear VPD response, a1 - b1*VPD [-]
+    real(r8) :: fvpd  ! VPD factor [-]
+
+    ! The ci passed in is the solver's last prediction, which can sit up to the solver's
+    ! ci tolerance away from the ci agross was evaluated at, so ci can be at or below
+    ! co2_cpoint while agross is positive. The term is 0 there rather than negative or
+    ! infinite. This also covers agross = 0 at ci = co2_cpoint.
     g = 0._r8
+    if ( ci - co2_cpoint <= 0._r8 ) return
+
+    ! The host's canopy-air vapor pressure is not capped at saturation, so VPD can be
+    ! negative; it is clamped at 0, which keeps x at or below a1. The host requires a1 < 1,
+    ! so 1 - x is positive.
+    x = a1 - b1 * max(0._r8, vpd_kpa)
+
+    ! x, and so x/(1-x), turns negative once VPD exceeds a1/b1; clamp fvpd at 0 there.
+    ! Druel's ORCHIDEE apparently didn't have this even though it was apparently a risk
+    fvpd = max(0._r8, x / (1._r8 - x))
+
+    g = h2o_co2_stoma_diffuse_ratio * agross * can_press / (ci - co2_cpoint) * fvpd
 
   end function MossDruelConductance
 
@@ -1213,11 +1241,12 @@ contains
     
     if ( is_moss ) then
        ! Moss has no stomata, so there is no stomatal solve. gs is reported as the
-       ! existing minimum conductance (gs0), which LeafLayerBiophysicalRates floors at
-       ! gsmin0 (the conductance reciprocal of rsmax0) even when the stomatal intercept
-       ! parameter is zero, as it is for moss. That keeps the host's rssun/rssha finite.
+       ! stomatal intercept (gs0), which LeafLayerBiophysicalRates floors at
+       ! gsmin0 (the conductance reciprocal of rsmax0) when the stomatal intercept
+       ! parameter or btran is zero. That keeps the host's rssun/rssha finite.
        ! gs plays no part in the moss ci prediction below, so veg_esat and can_vpress do
-       ! not enter the moss path at all.
+       ! not enter the moss carbon solve. LeafLayerPhotosynthesis reads them for moss only
+       ! after the solve, to add the moss assimilation-driven conductance to gs.
        gs = gs0
     else if ( lb_params%stomatal_model == medlyn_model ) then
        call StomatalCondMedlyn(anet,veg_esat,can_vpress,gs0,gs1,gs2, &
@@ -1357,21 +1386,27 @@ contains
        ! The 2000 Pa upper end is a vascular-scale number that predates any stomata-free
        ! PFT, and it does not always enclose the moss solution, so moss gets its own bound.
        !
-       ! Why the ci range CiMinMax computed can fail to contain the moss solution, though
-       ! it usually does contain it: CiMinMax sizes that range from the stomatal
+       ! Why the ci range CiMinMax computed can fail to contain the moss solution:
+       ! CiMinMax sizes that range from the stomatal
        ! resistance, and moss has no stomatal resistance -- its CO2 path is the boundary
        ! layer alone, thinned by the water film. The moss resistance is always above the
-       ! low end of that range, and it stays under the high end only because a moss PFT's
-       ! zeroed stomatal parameters leave the stomatal term large. Saturated moss in very
-       ! calm, strongly stable air exceeds even that; the first bisection then fails and
-       ! we land here.
+       ! low end of that range, but the high end's stomatal part, 1.6/gs0, is small, because a
+       ! moss PFT's stomatal intercept is large (Druel et al.'s non-vascular g0, scaled by
+       ! btran). The moss resistance exceeds the high end, so the first bisection fails and
+       ! we land here, whenever the film factor (MossCO2FilmFactor) is below
+       ! 1/(1.25 + 1.25*(1.6/1.4)*gb/gs0). At an intercept of 83,000 umol/m2/s that is
+       ! 1/(1.25 + 1.72e-5*gb/btran): about 0.07 at btran 1 and a boundary-layer
+       ! resistance near 50 s/m, and lower at lower btran or lower boundary-layer
+       ! resistance.
        !
        ! This second-chance block is upstream FATES and predates any stomata-free PFT --
        ! it exists because CiMinMax's bracket can fail for vascular PFTs too. All this
        ! change does is make its ci_l endpoint moss-aware. (Note ci_l is the HIGH-ci end
        ! despite the name: l and h here refer to conductance, not to ci.)
        !
-       ! The bound below encloses the moss solution for any inputs, not merely usually.
+       ! The bound below encloses the moss solution for any inputs, not merely usually,
+       ! and neither it nor the moss residual reads gs0, so a large intercept does not
+       ! affect it.
        ! The moss ci prediction is largest when gross assimilation is zero, and gross
        ! assimilation is never negative on the C3 path moss uses -- see the numerator
        ! clamps in AgrossRubiscoC3 and AgrossRuBPC3 -- so that largest value bounds it,
@@ -1495,11 +1530,13 @@ contains
     ! Other arguments or variables may be indicative of scales broader than the LSL.
     !
     ! *** THE PHYSICS HERE IS SELECTED BY THE LOGICAL is_moss ***
-    ! This routine does not itself branch on is_moss; it forwards it and fwet_moss_tot to
+    ! This routine forwards is_moss and fwet_moss_tot to
     ! CiFunc and CiBisection, where is_moss true selects the moss (stomata-free) CO2
     ! pathway. Only the caller in FatesPlantRespPhotosynthMod decides moss-ness; it passes
     ! is_moss true for a non-vascular PFT, with the patch's total-water moss wetness proxy
     ! in fwet_moss_tot, which is used only then. See the banner on CiFunc.
+    ! It also has one moss branch of its own, after the solve, which adds the moss
+    ! assimilation-driven conductance (MossDruelConductance) to gs -- see it below.
     ! ------------------------------------------------------------------------------------
 
     ! Arguments
@@ -1638,6 +1675,18 @@ contains
        
     end do iter_loop
 
+    ! Moss: add the assimilation-driven conductance to the stomatal intercept. On the moss
+    ! path CiFunc sets gs = gs0, so gs is the intercept here whichever way the solve ended.
+    ! The term is evaluated after the carbon solve, and the moss ci residual does not read
+    ! gs, so within this solve the term sets water loss without feeding back on carbon
+    ! uptake (it can still reach moss carbon through the host, via leaf temperature and
+    ! soil water). It is not scaled by btran: agross already carries the moss wetness
+    ! scaler on photosynthetic capacity. VPD is passed in kPa, unclamped; the function
+    ! clamps it at 0.
+    if ( is_moss ) then
+       gs = gs + MossDruelConductance(agross, ci, co2_cpoint, can_press, &
+            (veg_esat - can_vpress) * 1.e-3_r8, lb_params%moss_cond_vpd_a1, lb_params%moss_cond_vpd_b1)
+    end if
     
     ! $\Delta ^{13} C = \alpha_s + (b - \alpha_s) \cdot \frac{C_i}{C_a}$
     ! just hard code b and \alpha_s for now, might move to parameter set in future
